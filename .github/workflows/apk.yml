@@ -1,0 +1,23 @@
+name: APK
+on:
+  push: { branches: [main], paths-ignore: ['**.md'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts && npm rebuild esbuild && npm run build
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle -p android assembleRelease
+      - name: Publicar
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk ElGTA7.apk
+          gh release create "v0.1.${{ github.run_number }}" ElGTA7.apk --title "El GTA VII 0.1.${{ github.run_number }}" --notes "APK para Android 8 ou mais novo."

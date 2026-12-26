@@ -1,0 +1,96 @@
+// Junta milhares de formas simples em poucas malhas (poucas draw calls = leve no celular).
+import * as THREE from 'three';
+
+const colorCache = new Map();
+function rgb(hex) {
+  let c = colorCache.get(hex);
+  if (!c) { const t = new THREE.Color(hex); c = [t.r, t.g, t.b]; colorCache.set(hex, c); }
+  return c;
+}
+
+class Buffer {
+  pos = []; nor = []; col = [];
+  tri(a, b, c, color) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const k = rgb(color);
+    for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(nx, ny, nz); this.col.push(k[0], k[1], k[2]); }
+  }
+  quad(a, b, c, d, color) { this.tri(a, b, c, color); this.tri(a, c, d, color); }
+  mesh(material) {
+    if (!this.pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeBoundingSphere();
+    return new THREE.Mesh(g, material);
+  }
+}
+
+// Um Builder é um pedaço do mundo. `at()` cria um sub-sistema girado em 90° (dir 0..3).
+export class Builder {
+  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.colliders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  at(x, z, dir = 0) {
+    const b = Object.create(this);
+    const [wx, wz] = this.map(x, z);
+    b.ox = wx; b.oz = wz; b.dir = (this.dir + dir) & 3;
+    return b;
+  }
+  map(x, z) {
+    switch (this.dir) {
+      case 1: return [this.ox + z, this.oz - x];
+      case 2: return [this.ox - x, this.oz - z];
+      case 3: return [this.ox - z, this.oz + x];
+      default: return [this.ox + x, this.oz + z];
+    }
+  }
+  p(x, y, z) { const [wx, wz] = this.map(x, z); return [wx, y, wz]; }
+  collide(x, y, z, w, h, d) {
+    const [cx, cz] = this.map(x, z);
+    const sw = this.dir & 1 ? d : w, sd = this.dir & 1 ? w : d;
+    this.colliders.push([cx - sw / 2, y, cz - sd / 2, cx + sw / 2, y + h, cz + sd / 2]);
+  }
+  // x,z = centro; y = base
+  box(x, y, z, w, h, d, color, opt = {}) {
+    const buf = opt.glow ? this.glow : this.solid;
+    const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y + h;
+    const a = this.p(x0, y, z0), b = this.p(x1, y, z0), c = this.p(x1, y, z1), e = this.p(x0, y, z1);
+    const A = this.p(x0, y1, z0), B = this.p(x1, y1, z0), C = this.p(x1, y1, z1), E = this.p(x0, y1, z1);
+    buf.quad(A, E, C, B, color);
+    buf.quad(e, c, C, E, color);
+    buf.quad(b, a, A, B, color);
+    buf.quad(c, b, B, C, color);
+    buf.quad(a, e, E, A, color);
+    if (opt.solid) this.collide(x, y, z, w, h, d);
+  }
+  // telhado de duas águas, cumeeira ao longo de x
+  roof(x, y, z, w, h, d, color, gable) {
+    const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+    const a = this.p(x0, y, z0), b = this.p(x1, y, z0), c = this.p(x1, y, z1), e = this.p(x0, y, z1);
+    const r0 = this.p(x0, y + h, z), r1 = this.p(x1, y + h, z);
+    this.solid.quad(e, c, r1, r0, color);
+    this.solid.quad(b, a, r0, r1, color);
+    this.solid.tri(a, e, r0, gable);
+    this.solid.tri(c, b, r1, gable);
+  }
+  // cilindro / cone de poucos lados (copa de árvore, poste, roda)
+  cyl(x, y, z, r0, r1, h, color, sides = 6, opt = {}) {
+    const buf = opt.glow ? this.glow : this.solid;
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2, b = ((i + 1) / sides) * Math.PI * 2;
+      const p0 = this.p(x + Math.cos(a) * r0, y, z + Math.sin(a) * r0), p1 = this.p(x + Math.cos(b) * r0, y, z + Math.sin(b) * r0);
+      const q0 = this.p(x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1), q1 = this.p(x + Math.cos(b) * r1, y + h, z + Math.sin(b) * r1);
+      buf.quad(p1, p0, q0, q1, color);
+      buf.tri(q1, q0, this.p(x, y + h, z), color);
+    }
+    if (opt.solid) this.collide(x, y, z, r0 * 1.6, h, r0 * 1.6);
+  }
+  line(x0, y0, z0, x1, y1, z1, color, t = 0.03) {
+    const a = this.p(x0, y0, z0), b = this.p(x1, y1, z1);
+    this.solid.quad([a[0], a[1] - t, a[2]], [b[0], b[1] - t, b[2]], [b[0], b[1] + t, b[2]], [a[0], a[1] + t, a[2]], color);
+    this.solid.quad([b[0], b[1] - t, b[2]], [a[0], a[1] - t, a[2]], [a[0], a[1] + t, a[2]], [b[0], b[1] + t, b[2]], color);
+  }
+}

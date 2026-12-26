@@ -1,0 +1,26 @@
+{
+  "name": "el-gta-vii",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=www/game.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PedroHSS456/el-gta-vii-.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/PedroHSS456/el-gta-vii-/issues"
+  },
+  "homepage": "https://github.com/PedroHSS456/el-gta-vii-#readme",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}
