@@ -1,5 +1,7 @@
 // Todo o som é sintetizado aqui. As músicas são composições fixas (acordes, baixo e melodia escritos),
 // não notas sorteadas.
+import { MORE_SONGS } from './songs.js';
+
 const NOTE = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 const freq = (n) => 440 * 2 ** ((NOTE[n.slice(0, -1)] + (Number(n.slice(-1)) + 1) * 12 - 69) / 12);
 
@@ -27,6 +29,7 @@ const SONGS = [
     melB: '0:G5:3 4:F#5:3 8:E5:6|0:F#5:4 6:C#5:2 8:A4:6|0:D5:2 2:E5:2 4:F#5:4 10:A5:5|0:B5:10 12:F#5:3',
   },
 ];
+SONGS.push(...MORE_SONGS);
 // ordem das partes de cada faixa (nome, bateria, melodia)
 const FORM = [['A', 0, 0], ['A', 1, 0], ['A', 1, 1], ['B', 1, 1], ['A', 1, 1], ['B', 0, 1], ['A', 1, 0]];
 const parse = (s) => s.split('|').map((bar) => bar.split(' ').map((t) => { const [at, n, len] = t.split(':'); return [+at, n, +len]; }));
@@ -34,7 +37,7 @@ const parse = (s) => s.split('|').map((bar) => bar.split(' ').map((t) => { const
 export const CHANNELS = { master: 'Geral', music: 'Música', rain: 'Chuva', steps: 'Passos', ambient: 'Ambiente', ui: 'Interface' };
 
 export class Audio {
-  constructor(volumes) { this.volumes = volumes; this.ctx = null; this.rainAmount = 0; this.song = 0; this.onSong = null; this.night = 0; this.district = 'bairro'; }
+  constructor(volumes) { this.volumes = volumes; this.ctx = null; this.rainAmount = 0; this.song = Math.floor(Math.random() * SONGS.length); this.onSong = null; this.night = 0; this.district = 'bairro'; }
 
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -151,19 +154,37 @@ export class Audio {
     const [bass, chord] = s[name][bar];
     if (i === 0 || i === 10) chord.split(' ').forEach((n, k) => this.keys(t + k * 0.028, freq(n), s16 * (i ? 5 : 11), i ? 0.04 : 0.065));
     if (i === 0 || i === 7 || i === 10) this.tone(t, freq(bass), s16 * (i === 0 ? 6 : 3), 0.22, 'triangle', this.tape, 0.02, false);
-    if (drums) {
-      if (i === 0 || i === 10 || (i === 7 && bar % 2)) { // bumbo
-        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-        o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-        g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-        o.connect(g); g.connect(this.tape); o.start(t); o.stop(t + 0.25);
-      }
-      if (i === 4 || i === 12) { this.burst(t + 0.012, 0.16, 0.13, 'bandpass', 1900, this.tape); this.tone(t, 190, 0.08, 0.07, 'triangle', this.tape, 0.003, false); }
-      if (i % 2 === 0) this.burst(t, 0.035, i % 4 ? 0.05 : 0.028, 'highpass', 7500, this.tape);
+    if (drums) this.drums(t, i, bar, s.drums || 'boombap');
+    if (melody) for (const [at, n, len] of (name === 'A' ? s.mA : s.mB)[bar]) if (at === i) this.lead(t, s.lead, freq(n), len * s16);
+  }
+
+  drums(t, i, bar, style) {
+    if (style === 'none') { if (i % 4 === 2) this.burst(t, 0.09, 0.022, 'highpass', 5000, this.tape); return; }
+    const kick = style === 'half' ? i === 0 || (i === 11 && bar % 2) : style === 'brush' ? i === 0 || i === 8 : i === 0 || i === 10 || (i === 7 && bar % 2);
+    if (kick) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+      g.gain.setValueAtTime(style === 'brush' ? 0.2 : 0.4, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(this.tape); o.start(t); o.stop(t + 0.25);
     }
-    if (melody) for (const [at, n, len] of (name === 'A' ? s.mA : s.mB)[bar]) if (at === i) {
-      if (s.lead === 'koto') this.pluck(t, freq(n), 0.22); else { this.keys(t, freq(n), len * s16 + 0.3, 0.09); this.tone(t, freq(n), len * s16, 0.03, 'sine', this.echo); }
+    if (style === 'brush') {
+      if (i === 4 || i === 12) this.burst(t, 0.3, 0.06, 'bandpass', 3200, this.tape);
+      if (i % 2 === 0) this.burst(t, 0.08, 0.018, 'highpass', 6000, this.tape);
+      return;
     }
+    if (style === 'half' ? i === 8 : i === 4 || i === 12) { this.burst(t + 0.012, 0.16, 0.13, 'bandpass', 1900, this.tape); this.tone(t, 190, 0.08, 0.07, 'triangle', this.tape, 0.003, false); }
+    if (i % 2 === 0) this.burst(t, 0.035, i % 4 ? 0.05 : 0.028, 'highpass', 7500, this.tape);
+  }
+
+  lead(t, kind, f, dur) {
+    if (kind === 'koto') this.pluck(t, f, 0.22);
+    else if (kind === 'flute') {
+      this.tone(t, f, dur + 0.25, 0.085, 'sine', this.tape, 0.12); this.tone(t, f * 2, dur, 0.012, 'sine', this.echo, 0.15);
+      this.burst(t, 0.18, 0.012, 'bandpass', f * 2, this.tape);
+    } else if (kind === 'bell') {
+      this.tone(t, f, 1.6, 0.07, 'sine', this.tape, 0.004); this.tone(t, f * 3, 0.5, 0.014, 'sine', this.echo, 0.004);
+      this.tone(t, f, 0.6, 0.03, 'sine', this.echo, 0.004);
+    } else { this.keys(t, f, dur + 0.3, 0.09); this.tone(t, f, dur, 0.03, 'sine', this.echo); }
   }
 
   // grilos à noite, passarinhos de dia no campo, sino de vento ocasional
