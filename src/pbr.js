@@ -71,6 +71,7 @@ function buildTexture(done) {
   setTimeout(step, 500);
 }
 
+export const env = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
 let texture = null, building = false;
 const waiting = [];
 // chama `ready` quando as texturas estiverem prontas
@@ -86,10 +87,10 @@ export const isReady = () => !!texture;
 export function pbrMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.surf = { value: texture };
+    s.uniforms.surf = { value: texture }; s.uniforms.skyTop = env.top; s.uniforms.skyLow = env.low;
     s.vertexShader = 'attribute float layer; flat varying float vLayer; varying vec3 vW, vN;\n' + s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = layer; vW = position; vN = normal;');
-    s.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray surf; flat varying float vLayer; varying vec3 vW, vN; vec4 sf; vec3 tA, bA;\n' + s.fragmentShader
+    s.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray surf; uniform vec3 skyTop, skyLow; flat varying float vLayer; varying vec3 vW, vN; vec4 sf; vec3 tA, bA;\n' + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 an = abs(vN); vec2 uv;
         if (an.y > an.x && an.y > an.z) { uv = vW.xz; tA = vec3(1,0,0); bA = vec3(0,0,1); }
@@ -97,10 +98,19 @@ export function pbrMaterial() {
         else { uv = vW.xy; tA = vec3(1,0,0); bA = vec3(0,1,0); }
         sf = texture(surf, vec3(uv * 0.5, floor(vLayer + 0.5)));
         diffuseColor.rgb *= max(0.25, 1.0 + (sf.a * 1.5 - 1.0) * 2.1);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b * 0.85, 0.2, 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b, 0.38, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 bump = (sf.rg * 2.0 - 1.0) * 2.2;
-        normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));`);
+        vec2 bump = (sf.rg * 2.0 - 1.0) * 1.3;
+        normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));`)
+      .replace('#include <opaque_fragment>', `
+        // superfícies lisas (vidro, água, pintura) refletem as cores do céu
+        float gloss = max(0.0, 0.72 - sf.b);
+        if (gloss > 0.0) {
+          vec3 rv = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+          float fres = 0.12 + 0.88 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
+          outgoingLight += mix(skyLow, skyTop, saturate(rv.y)) * gloss * fres;
+        }
+        #include <opaque_fragment>`);
   };
   return m;
 }

@@ -90,7 +90,13 @@ export class World {
     else this.woods(area, r, span);
 
     const group = new THREE.Group();
-    for (const k of ['solid', 'glow', 'sign', 'paint', 'beams']) { const m = b[k].mesh(this[k]); if (m) group.add(m); }
+    for (const k of ['solid', 'detail', 'glow', 'sign', 'paint', 'beams']) {
+      const m = b[k].mesh(this[k === 'detail' ? 'solid' : k]);
+      if (!m) continue;
+      m.receiveShadow = k === 'solid' || k === 'detail' || k === 'paint'; m.castShadow = k === 'solid';
+      if (k === 'detail') group.userData.detail = m;
+      group.add(m);
+    }
     return { group, colliders: b.colliders, kind };
   }
 
@@ -268,6 +274,14 @@ export class World {
       const c = this.build(next[0], next[1]);
       this.chunks.set(k, c); this.scene.add(c.group);
     } while (all);
+  }
+
+  // grama e musgo só perto do jogador
+  cull(x, z) {
+    for (const c of this.chunks.values()) {
+      const d = c.group.userData.detail;
+      if (d) { const s = d.geometry.boundingSphere; d.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < 40; }
+    }
   }
 
   near(x, z) {

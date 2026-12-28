@@ -21,11 +21,12 @@ class App {
     this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
-    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false });
+    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: false, blur: false });
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.2, 900);
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
     this.sky = new Sky(this.scene);
     this.post = new Post(this.renderer);
     this.player = new Player();
@@ -135,7 +136,7 @@ class App {
 
   resize() {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100));
-    this.post.setSamples(this.settings.aa);
+    this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
@@ -218,6 +219,14 @@ class App {
     }
 
     if (!s.rays) this.world.beams.visible = false;
+    this.world.cull(p.x, p.z);
+    this.sky.shadows(this.renderer, s.shadows, this.camera, this.world);
+    // motion blur: quanto a câmera girou desde o quadro anterior
+    const r = this.camera.rotation, m = this.post.final.uniforms.motion.value, vfov = (this.camera.fov * Math.PI) / 180;
+    const dyaw = Math.atan2(Math.sin(r.y - (this.yaw0 ?? r.y)), Math.cos(r.y - (this.yaw0 ?? r.y))), dpitch = r.x - (this.pitch0 ?? r.x);
+    this.yaw0 = r.y; this.pitch0 = r.x;
+    const clamp = (v) => Math.max(-0.035, Math.min(0.035, v));
+    if (s.blur && this.playing && !this.ui.open) m.set(clamp((-dyaw / (vfov * this.camera.aspect)) * 0.7), clamp((-dpitch / vfov) * 0.7)); else m.set(0, 0);
     this.post.render(this.scene, this.camera, this.sky, now / 1000, s);
     if (this.booting !== false) {
       this.booting = (this.booting || 0) + 1;

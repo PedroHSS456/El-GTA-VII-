@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { env } from './pbr.js';
+import { noise } from './rng.js';
 
 // hora, céu no alto, horizonte, cor do sol, força do sol, força ambiente, brilho das luzes
 const KEYS = [
@@ -14,6 +16,20 @@ const KEYS = [
 ];
 const DROPS = 1400;
 
+function cloudTexture() {
+  const n = 256, data = new Uint8Array(n * n * 4);
+  const tile = (x, y, f) => noise(3, (x / n) * f, (y / n) * f, f) * (1 - x / n) * (1 - y / n) + noise(3, (x / n - 1) * f, (y / n) * f, f) * (x / n) * (1 - y / n)
+    + noise(3, (x / n) * f, (y / n - 1) * f, f) * (1 - x / n) * (y / n) + noise(3, (x / n - 1) * f, (y / n - 1) * f, f) * (x / n) * (y / n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const v = tile(x, y, 6) * 0.55 + tile(x, y, 14) * 0.3 + tile(x, y, 34) * 0.15;
+    data.fill(Math.max(0, Math.min(255, ((v - 0.5) * 1.7 + 0.5) * 255)), (y * n + x) * 4, (y * n + x) * 4 + 4);
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
 export class Sky {
   constructor(scene) {
     this.top = new THREE.Color(); this.low = new THREE.Color(); this.tmp = new THREE.Color();
@@ -22,14 +38,39 @@ export class Sky {
     scene.fog = new THREE.Fog(0xffffff, 40, 150);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1);
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 16, 12), new THREE.ShaderMaterial({
+    env.top.value = this.top; env.low.value = this.low;
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: this.top }, low: { value: this.low } },
-      vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 low; varying float h; void main(){ gl_FragColor = vec4(mix(low, top, smoothstep(0.0, 0.55, h)),1.); \n#include <colorspace_fragment>\n }',
+      uniforms: {
+        top: { value: this.top }, low: { value: this.low }, sunDir: { value: this.sunDir }, sunColor: { value: new THREE.Color() },
+        clouds: { value: cloudTexture() }, time: { value: 0 }, cover: { value: 0 }, night: { value: 0 },
+      },
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: `uniform vec3 top, low, sunDir, sunColor; uniform sampler2D clouds; uniform float time, cover, night; varying vec3 d;
+        void main(){
+          vec3 v = normalize(d); float h = max(v.y, 0.);
+          vec3 c = mix(low, top, pow(smoothstep(0.0, 0.7, h), 0.7));
+          float s = max(dot(v, sunDir), 0.);
+          // halo e disco do sol em alto alcance (estouram o bloom)
+          c += sunColor * (pow(s, 8.) * .22 + pow(s, 90.) * .7) * (1. - night * .8) * (1. - cover);
+          vec2 p = v.xz / (h + .18);
+          float n = texture2D(clouds, p * .16 + time * .0016).r * .65 + texture2D(clouds, p * .47 - time * .0028).r * .35;
+          float a = smoothstep(.54 - cover * .3, .8 - cover * .25, n) * smoothstep(.02, .22, h);
+          vec3 cc = mix(low * 1.08, vec3(1.), .42 * (1. - night)) + sunColor * pow(s, 5.) * .5;
+          cc *= 1. - smoothstep(.62, .95, n) * .28 - cover * .25;
+          c = mix(c, mix(cc, low * 1.25, night * .8), a * .85);
+          gl_FragColor = vec4(c, 1.);
+          #include <colorspace_fragment>
+        }`,
     }));
-    this.dome.renderOrder = -1;
+    this.dome.renderOrder = 1; // depois do cenário: pinta só o que sobrou
+    this.sun.shadow.mapSize.set(1536, 1536);
+    Object.assign(this.sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 220 });
+    Object.assign(this.sun.shadow, { bias: -0.0004, normalBias: 0.06, radius: 3.5 });
+    scene.add(this.sun.target);
+    this.shadowKey = '';
     this.orb = new THREE.Mesh(new THREE.CircleGeometry(14, 20), new THREE.MeshBasicMaterial({ fog: false, depthWrite: false }));
+    this.orb.renderOrder = 2;
     // montanhas no horizonte e o Fuji ao norte
     this.mountains = new THREE.Group();
     this.farMat = new THREE.MeshBasicMaterial({ fog: false }); this.fujiMat = this.farMat.clone(); this.snowMat = this.farMat.clone();
@@ -55,6 +96,18 @@ export class Sky {
     this.follow = new THREE.Group();
     this.follow.add(this.dome, this.orb, this.stars, this.mountains);
     scene.add(this.hemi, this.sun, this.follow, this.rainMesh);
+  }
+
+  // o mundo é parado: o mapa de sombras só é refeito quando você anda ou o sol muda
+  shadows(renderer, on, camera, world) {
+    this.sun.castShadow = on;
+    const cx = Math.round(camera.position.x / 5) * 5, cz = Math.round(camera.position.z / 5) * 5, d = this.sunDir;
+    const key = `${on},${cx},${cz},${Math.round(d.x * 60)},${Math.round(d.y * 60)},${world.chunks.size},${world.seed}`;
+    if (key === this.shadowKey) return;
+    this.shadowKey = key;
+    this.sun.target.position.set(cx, 0, cz);
+    this.sun.position.set(cx + d.x * 100, Math.max(0.25, d.y) * 100, cz + d.z * 100);
+    renderer.shadowMap.needsUpdate = on;
   }
 
   resetDrop(i, y) {
@@ -93,11 +146,13 @@ export class Sky {
     const day = hour > 6 && hour < 18.5;
     const ang = (((day ? hour - 6 : hour - 18.5 + 24) % 24) / (day ? 12.5 : 11.5)) * Math.PI;
     const dir = this.orb.position.set(Math.cos(ang), Math.max(0.08, Math.sin(ang)) * 0.8, -0.45).normalize();
-    this.sun.position.copy(dir); this.sunDir.copy(dir);
+    this.sunDir.copy(dir);
+    const u = this.dome.material.uniforms;
+    u.sunColor.value.copy(this.sun.color); u.time.value = (u.time.value + dt) % 3600; u.cover.value = this.rain; u.night.value = this.night;
     this.shaft = (day ? 0.3 + this.golden * 0.75 : 0.12) * (1 - this.rain * 0.9);
     this.orb.position.multiplyScalar(380); this.orb.lookAt(0, 0, 0);
     this.orb.material.color.set(day ? '#fff0c4' : '#e8ecff');
-    this.orb.visible = this.rain < 0.3;
+    this.orb.visible = !day && this.rain < 0.3; // de dia o sol vem do próprio céu
     this.stars.material.opacity = this.night * (1 - this.rain);
     this.follow.position.copy(camera.position);
 

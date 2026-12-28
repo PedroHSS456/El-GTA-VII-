@@ -36,7 +36,8 @@ class Buffer {
 
 // Um Builder é um pedaço do mundo. `at()` cria um sub-sistema girado em 90° (dir 0..3).
 export class Builder {
-  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.colliders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.detail = new Buffer(); this.colliders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  fine() { const b = Object.create(this); b.solid = this.detail; return b; }
   at(x, z, dir = 0) {
     const b = Object.create(this);
     const [wx, wz] = this.map(x, z);

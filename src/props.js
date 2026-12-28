@@ -159,6 +159,7 @@ export function bamboo(b, r) {
 export function bush(b, r) { b.cyl(0, 0, 0, r.range(0.4, 0.7), 0.2, r.range(0.4, 0.8), r.pick(['#5f8a5a', '#769c5e', '#4f7a58']), 6); }
 
 export function grass(b, r) {
+  b = b.fine();
   const c = r.pick(['#8fb06a', '#7a9d5c', '#a5bd75']);
   for (let i = 0; i < 4; i++) b.cyl(r.range(-0.3, 0.3), 0, r.range(-0.3, 0.3), 0.07, 0, r.range(0.18, 0.45), c, 3);
   if (r.chance(0.12)) b.box(r.range(-0.3, 0.3), 0.22, r.range(-0.3, 0.3), 0.1, 0.08, 0.1, r.pick(['#fff1f4', '#ffd56b', '#b9a7e8']));
@@ -203,13 +204,16 @@ export function shrine(b, r) {
 
 // ---------- campo no clima de Stray: tudo tomado pelo mato, chapa enferrujada, fios e lanternas ----------
 export function vines(b, r, x, top, z, width) {
+  b = b.fine();
   for (let i = 0; i < width * 3; i++) {
     const len = r.range(0.3, 1.8);
     b.box(x + r.range(-width / 2, width / 2), top - len, z + r.range(0, 0.08), r.range(0.1, 0.3), len, 0.06, r.pick(['#3f6b42', '#557f45', '#6d9450']));
   }
 }
 
-export function moss(b, r, x, z, size) { b.cyl(x, 0, z, size, size * 0.6, r.range(0.03, 0.09), r.pick(['#5c7f3e', '#6f8f45', '#4d7040']), 7); }
+export function moss(b, r, x, z, size) {
+  b = b.fine();
+  b.cyl(x, 0, z, size, size * 0.6, r.range(0.03, 0.09), r.pick(['#5c7f3e', '#6f8f45', '#4d7040']), 7); }
 
 export function drum(b, r) {
   b.cyl(0, 0, 0, 0.38, 0.38, 0.95, r.pick(['#8a4f32', '#4f6f73', '#9a7a3a']), 9, { solid: true });

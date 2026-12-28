@@ -6,7 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
-  view: 3, res: 75, aa: 2, pbr: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
+  view: 3, res: 75, aa: 1, shadows: true, blur: true, pbr: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
   sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
   volumes: { master: 80, music: 60, rain: 70, steps: 70, ambient: 60, ui: 60 },
@@ -174,8 +174,10 @@ export class UI {
     if (this.tab === 0) {
       this.slider('Distância de visão', 2, 6, 1, ...set('view'), (v) => `${v * 48} m`);
       this.slider('Resolução', 50, 100, 5, ...set('res'), pct);
-      this.choice('Suavizar serrilhado', [[0, 'Não'], [2, '2x'], [4, '4x']], ...set('aa'));
+      this.choice('Suavizar serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa'));
       this.toggle('Texturas PBR', 'pbr');
+      this.toggle('Sombras suaves', 'shadows');
+      this.toggle('Motion blur', 'blur');
       this.toggle('Brilho das luzes (bloom)', 'bloom');
       this.toggle('Luz volumétrica', 'rays');
       this.toggle('Color grading', 'grading');

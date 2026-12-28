@@ -24,23 +24,39 @@ export class Post {
 
     this.bright = pass(`uniform sampler2D map; uniform float limit;
       void main(){ vec3 c = texture2D(map, vUv).rgb; float m = max(c.r, max(c.g, c.b));
-        gl_FragColor = vec4(c * clamp((m - limit) * 2.5, 0., 1.), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
+        gl_FragColor = vec4(c * smoothstep(limit, limit + .8, m), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
 
     // marcha em direção ao sol somando só o céu visível (o que não tem geometria na frente)
     this.shaft = pass(`uniform sampler2D depth; uniform vec2 sun; uniform float aspect;
-      void main(){ vec2 d = (sun - vUv) / 16.; vec2 p = vUv; float sum = 0., w = 1.;
+      void main(){ vec2 d = (sun - vUv) / 16.; vec2 p = vUv + d * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); float sum = 0., w = 1.;
         for (int i = 0; i < 16; i++) { p += d;
           float sky = step(0.99999, texture2D(depth, p).r);
           vec2 q = (p - sun) * vec2(aspect, 1.);
           sum += sky * w * exp(-dot(q, q) * 14.); w *= .91; }
         gl_FragColor = vec4(vec3(sum / 8.), 1.); }`, { depth: { value: this.main.depthTexture }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 } });
 
-    this.final = pass(`uniform sampler2D map, bloomA, bloomB, rays; uniform vec3 sunColor, shadowTint, lightTint; uniform float bloom, shaft, sat, time, grade;
+    this.final = pass(`uniform sampler2D map, bloomA, bloomB, rays; uniform vec3 sunColor, shadowTint, lightTint; uniform vec2 px, motion; uniform float fxaa;
+      uniform float bloom, shaft, sat, time, grade;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
+      float luma(vec3 c){ return dot(c / (1. + c), vec3(.299, .587, .114)); }
       void main(){
         vec3 c = texture2D(map, vUv).rgb;
+        if (fxaa > .5) { // suaviza só onde há degrau
+          float m = luma(c), nw = luma(texture2D(map, vUv + px*vec2(-1,-1)).rgb), ne = luma(texture2D(map, vUv + px*vec2(1,-1)).rgb),
+            sw = luma(texture2D(map, vUv + px*vec2(-1,1)).rgb), se = luma(texture2D(map, vUv + px*vec2(1,1)).rgb);
+          float lo = min(m, min(min(nw,ne), min(sw,se))), hi = max(m, max(max(nw,ne), max(sw,se)));
+          if (hi - lo > .05) {
+            vec2 dir = vec2((sw+se) - (nw+ne), (nw+sw) - (ne+se));
+            dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + .03), -3., 3.) * px;
+            c = (texture2D(map, vUv + dir*.17).rgb + texture2D(map, vUv - dir*.17).rgb + texture2D(map, vUv + dir*.5).rgb + texture2D(map, vUv - dir*.5).rgb) * .25;
+          }
+        }
+        if (dot(motion, motion) > 1e-6) {
+          for (int i = 1; i < 6; i++) c += texture2D(map, vUv + motion * (float(i) / 5. - .5)).rgb;
+          c /= 6.;
+        }
         c += (texture2D(bloomA, vUv).rgb * .75 + texture2D(bloomB, vUv).rgb) * bloom;
-        c += texture2D(rays, vUv).r * sunColor * shaft;
+        c += (texture2D(rays, vUv + px*3.).r + texture2D(rays, vUv - px*3.).r + texture2D(rays, vUv + px*vec2(3,-3)).r + texture2D(rays, vUv + px*vec2(-3,3)).r) * .25 * sunColor * shaft;
         c = aces(c * 1.12);
         float l = dot(c, vec3(.2126, .7152, .0722));
         c = mix(vec3(l), c, mix(1., sat, grade));
@@ -52,7 +68,7 @@ export class Post {
         gl_FragColor = vec4(c, 1.); }`, {
       map: { value: this.main.texture }, bloomA: { value: this.a.texture }, bloomB: { value: this.c.texture }, rays: { value: this.rays.texture },
       sunColor: { value: new THREE.Color() }, shadowTint: { value: new THREE.Color() }, lightTint: { value: new THREE.Color() },
-      grade: { value: 1 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 },
+      grade: { value: 1 }, px: { value: new THREE.Vector2() }, motion: { value: new THREE.Vector2() }, fxaa: { value: 0 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 },
     });
     this.tmp = new THREE.Vector3(); this.size = new THREE.Vector2();
   }
@@ -66,6 +82,7 @@ export class Post {
     for (const t of [this.light, this.a, this.b, this.rays]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
     for (const t of [this.c, this.d]) t.setSize(Math.max(2, w >> 3), Math.max(2, h >> 3));
     this.shaft.uniforms.aspect.value = w / h;
+    this.final.uniforms.px.value.set(1 / w, 1 / h);
   }
 
   draw(material, out) { this.quad.material = material; this.renderer.setRenderTarget(out); this.renderer.render(this.scene, this.camera); }
@@ -82,7 +99,7 @@ export class Post {
 
     // separa só o que brilha, em baixa resolução
     if (fx.bloom) {
-      this.bright.uniforms.limit.value = 0.98 - sky.night * 0.45;
+      this.bright.uniforms.limit.value = 1.15 - sky.night * 0.75;
       this.draw(this.bright, this.light);
       this.gauss(this.light, this.b, this.a);
       this.gauss(this.a, this.d, this.c);
@@ -98,6 +115,7 @@ export class Post {
 
     const night = sky.night, warm = sky.golden;
     u.sunColor.value.copy(sky.sun.color);
+    u.fxaa.value = fx.aa === 1 ? 1 : 0;
     u.bloom.value = fx.bloom ? 0.22 + night * 0.4 : 0;
     u.grade.value = fx.grading ? 1 : 0;
     u.sat.value = 1.08 + warm * 0.12 - sky.rain * 0.25;
