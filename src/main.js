@@ -21,7 +21,7 @@ class App {
     this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
-    if (localStorage.getItem(SAVE + 'boot')) this.settings.quality = 'baixa';
+    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false });
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
@@ -72,7 +72,7 @@ class App {
     this.world?.dispose();
     this.world = new World(this.scene, w.seed);
     this.world.radius = this.settings.view;
-    this.world.setPbr(this.settings.quality !== 'baixa');
+    this.world.setPbr(this.settings.pbr);
     const p = this.player, at = w.x != null ? w : this.world.spawn;
     Object.assign(p, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: w.yaw ?? -0.18, pitch: w.pitch ?? 0 });
     this.world.update(p.x, p.z, true);
@@ -128,20 +128,18 @@ class App {
     this.camera.fov = s.fov;
     if (this.world) this.world.radius = s.view;
     this.audio.applyVolumes();
-    this.world?.setPbr(s.quality !== 'baixa');
+    this.world?.setPbr(s.pbr);
     $('fps').hidden = !s.showFps;
     this.resize();
   }
 
   resize() {
-    const ratio = { baixa: 1, media: 1.25, alta: 1.5 }[this.settings.quality];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, ratio) * (this.scale || 1));
-    this.post.setSamples(this.settings.quality === 'alta' ? 2 : 0);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100));
+    this.post.setSamples(this.settings.aa);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
     this.post.resize();
-    document.body.classList.toggle('low', this.settings.quality === 'baixa');
     this.input.applyLayout($('touch'));
   }
 
@@ -164,14 +162,6 @@ class App {
     t.innerHTML = ''; const a = document.createElement('b'), c = document.createElement('small');
     a.textContent = title; c.textContent = sub; t.append(a, c);
     t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
-  }
-
-  // FPS baixo: desenha em resolução um pouco menor; sobrou folga: volta a subir
-  autoScale(fps) {
-    const goal = this.settings.fps || 60, old = this.scale || 1;
-    if (fps < Math.min(goal, 45) * 0.9) this.scale = Math.max(0.65, old - 0.1);
-    else if (fps > goal * 0.93) this.scale = Math.min(1, old + 0.05);
-    if ((this.scale || 1) !== old) this.resize();
   }
 
   rainAmount() {
@@ -227,17 +217,16 @@ class App {
       this.toast(DISTRICT_NAMES[district], `${h}:${m}`);
     }
 
-    if (s.quality === 'baixa') { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
-    else this.post.render(this.scene, this.camera, this.sky, now / 1000);
+    if (!s.rays) this.world.beams.visible = false;
+    this.post.render(this.scene, this.camera, this.sky, now / 1000, s);
     if (this.booting !== false) {
       this.booting = (this.booting || 0) + 1;
       if (this.booting === 1) $('boot').hidden = true;
       if (this.booting > 90) { this.booting = false; localStorage.removeItem(SAVE + 'boot'); }
     }
     this.frames++; this.fpsTime += dt;
-    if (this.fpsTime >= 2) this.autoScale(this.frames / this.fpsTime);
     if (this.fpsTime >= 0.5 && this.settings.showFps) $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps`;
-    if (this.fpsTime >= 2) { this.frames = 0; this.fpsTime = 0; }
+    if (this.fpsTime >= 0.5) { this.frames = 0; this.fpsTime = 0; }
   }
 }
 
