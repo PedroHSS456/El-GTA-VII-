@@ -100,6 +100,7 @@ export class Builder {
     const r0 = this.p(x0, y + h, z), r1 = this.p(x1, y + h, z);
     this.solid.quad(e, c, r1, r0, color);
     this.solid.quad(b, a, r0, r1, color);
+    this.solid.quad(a, b, c, e, gable); // forro
     this.solid.tri(a, e, r0, gable);
     this.solid.tri(c, b, r1, gable);
   }

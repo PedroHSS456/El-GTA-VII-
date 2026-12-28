@@ -25,7 +25,7 @@ class App {
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.1, 900);
+    this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.2, 900);
     this.sky = new Sky(this.scene);
     this.post = new Post(this.renderer);
     this.player = new Player();

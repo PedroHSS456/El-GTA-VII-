@@ -8,11 +8,15 @@ const list = (s) => s.split(' ');
 // 0 liso, 1 asfalto, 2 concreto, 3 reboco, 4 madeira, 5 telha, 6 terra/mato, 7 metal/chapa, 8 pedra
 const BY_LAYER = {
   1: '#4a4a53 #8f8b86', 2: '#b4aea4 #98928a #b9b3a8 #77716b #aaa59c #6f6a66 #8a8d91 #cfc2a5',
-  3: '#e8dcc4 #c9b79c #b7c4c2 #d8b4a0 #9fa8b5 #e6e1d8 #8d7b6c #a7b59a #cfa38a #efece4 #8c3b2e',
-  4: '#9a6b47 #6e4b37 #8a6a4c #7d6a55 #6b4a3a #4c3a30', 5: '#3d4a5c #5a3e3a #2f4f4f #6b5b73 #44484f #7a4b3a #34404c',
+  3: '#e8dcc4 #c9b79c #b7c4c2 #d8b4a0 #9fa8b5 #e6e1d8 #8d7b6c #a7b59a #cfa38a #efece4',
+  4: '#9a6b47 #6e4b37 #8a6a4c #7d6a55 #6b4a3a #4c3a30 #c4452f #8c3b2e #3a2a25 #5d5a55 #3c2e28', 5: '#3d4a5c #5a3e3a #2f4f4f #6b5b73 #44484f #7a4b3a #34404c',
   6: '#9a9c80 #87a362 #6d8a58 #83a466 #7c5c43 #8d7355 #5c7f3e #6f8f45 #4d7040',
   7: '#7d8a80 #8b6f57 #6f7f8a #8a5a3c #6e6a64 #8a4f32 #4f6f73 #9a7a3a #6f7a72 #9aa3a8',
   8: '#a5a199 #98948c #8a867f #94918a #a19d93',
+  9: '#6f9a63 #83ab6c #f2b7c6 #f7cdd6 #d8794f #e39a55 #3f6b55 #5f8a5a #769c5e #4f7a58 #8aa35a #6f9250 #8fb06a #7a9d5c #a5bd75 #b5c46a #5f8f4f #7aa857 #3f6b42 #557f45 #6d9450',
+  10: '#d9534f #f2efe6 #4a7a96 #e5b25d #5c6b73 #88a47c #2f3440 #c98bb9 #3d6fb4 #3f8f6b #2b2a33 #1d1c22 #b9bcc2 #3b4048 #4c4742 #d7d5cf #c8c6c0 #c4332b #a82a24 #8f969c #dfe2e4',
+  11: '#33465a #4a4650',
+  12: '#7ea3a8 #7fb0bd',
 };
 export const LAYER_OF = new Map();
 for (const [k, v] of Object.entries(BY_LAYER)) for (const c of list(v)) LAYER_OF.set(c, +k);
@@ -24,7 +28,7 @@ const n = (x, y, f, salt) => { // ruído que se repete sem emenda
 const line = (p, w) => (p < w ? 0 : 1);
 // cada camada devolve [altura 0..1, rugosidade, cor]
 const LAYERS = [
-  () => [0.5, 0.75, 1],
+  (x, y) => { const g = n(x, y, 80, 12), p = n(x, y, 10, 13); return [g * 0.6, 0.7 + p * 0.2, 0.9 + g * 0.14 + p * 0.06]; },
   (x, y) => { const g = n(x, y, 96, 1), p = n(x, y, 6, 2); return [g, 0.62 + p * 0.3, 0.8 + g * 0.3 + p * 0.1]; },
   (x, y) => { const j = line(x % 128, 3) * line(y % 128, 3), g = n(x, y, 40, 3); return [j * (0.7 + g * 0.3), 0.85, (0.88 + g * 0.2) * (0.8 + j * 0.2)]; },
   (x, y) => { const g = n(x, y, 48, 4), s = n(x, y, 5, 5); return [g * 0.6, 0.9, 0.9 + g * 0.1 + s * 0.12]; },
@@ -33,6 +37,10 @@ const LAYERS = [
   (x, y) => { const g = n(x, y, 64, 8), p = n(x, y, 7, 9); return [g, 0.95, 0.72 + g * 0.35 + p * 0.2]; },
   (x, y) => { const c = 0.5 + 0.5 * Math.sin((x / 21.34) * Math.PI * 2), rust = Math.max(0, n(x, y, 9, 10) - 0.5) * 2; return [c, 0.34 + rust, 1 - rust * 0.45 + c * 0.08]; },
   (x, y) => { const row = (y / 64) | 0, j = line(y % 64, 4) * line((x + row * 48) % 96, 4), g = n(x, y, 30, 11); return [j * (0.6 + g * 0.4), 0.8, (0.85 + g * 0.3) * (0.7 + j * 0.3)]; },
+  (x, y) => { const a = n(x, y, 22, 14), b = n(x, y, 52, 15), h = Math.abs(a - b) * 1.8; return [h, 0.75, 0.82 + h * 0.3 + b * 0.1]; }, // folhas
+  (x, y) => { const g = n(x, y, 90, 16), p = n(x, y, 4, 17); return [g * 0.25, 0.3 + p * 0.2, 0.94 + g * 0.06 + p * 0.07]; }, // pintura
+  (x, y) => { const p = n(x, y, 3, 18); return [p * 0.3, 0.12, 0.9 + p * 0.2]; }, // vidro
+  (x, y) => { const h = 0.5 + 0.25 * (Math.sin((x + n(x, y, 8, 19) * 90) / 256 * Math.PI * 12) + n(x, y, 24, 20) - 0.5); return [h, 0.15, 0.9 + h * 0.18]; }, // água
 ];
 
 function buildTexture(done) {
