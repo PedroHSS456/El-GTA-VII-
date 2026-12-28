@@ -9,7 +9,8 @@ function rgb(hex) {
 }
 
 class Buffer {
-  pos = []; nor = []; col = [];
+  pos = []; nor = []; col = []; uv = [];
+  vert(p, n, k, t) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(k[0], k[1], k[2]); if (t) this.uv.push(t[0], t[1]); }
   tri(a, b, c, color) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -25,6 +26,7 @@ class Buffer {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeBoundingSphere();
     return new THREE.Mesh(g, material);
   }
@@ -32,7 +34,7 @@ class Buffer {
 
 // Um Builder é um pedaço do mundo. `at()` cria um sub-sistema girado em 90° (dir 0..3).
 export class Builder {
-  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.colliders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.colliders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
   at(x, z, dir = 0) {
     const b = Object.create(this);
     const [wx, wz] = this.map(x, z);
@@ -52,6 +54,29 @@ export class Builder {
     const [cx, cz] = this.map(x, z);
     const sw = this.dir & 1 ? d : w, sd = this.dir & 1 ? w : d;
     this.colliders.push([cx - sw / 2, y, cz - sd / 2, cx + sw / 2, y + h, cz + sd / 2]);
+  }
+  // letreiro em pé, virado para +z; uv = recorte do atlas
+  plate(x, y, z, w, h, uv) {
+    const p = [this.p(x - w / 2, y, z), this.p(x + w / 2, y, z), this.p(x + w / 2, y + h, z), this.p(x - w / 2, y + h, z)];
+    const t = [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]];
+    const n = this.p(0, 0, 1), o = this.p(0, 0, 0), dir = [n[0] - o[0], 0, n[2] - o[2]];
+    for (const i of [0, 1, 2, 0, 2, 3]) this.sign.vert(p[i], dir, [1, 1, 1], t[i]);
+  }
+  // pintura no chão (lida por quem anda no sentido +x local)
+  decal(x, y, z, len, wid, uv) {
+    const p = [this.p(x - len / 2, y, z - wid / 2), this.p(x - len / 2, y, z + wid / 2), this.p(x + len / 2, y, z + wid / 2), this.p(x + len / 2, y, z - wid / 2)];
+    const t = [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]];
+    for (const i of [0, 1, 2, 0, 2, 3]) this.paint.vert(p[i], [0, 1, 0], [1, 1, 1], t[i]);
+  }
+  // cone de luz: claro no topo, apagado embaixo (somado sobre a cena)
+  beam(x, y, z, rBottom, rTop, h, color, sides = 10) {
+    const k = rgb(color), off = [0, 0, 0], n = [0, 1, 0];
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2, b = ((i + 1) / sides) * Math.PI * 2;
+      const q = (ang, r, yy) => this.p(x + Math.cos(ang) * r, yy, z + Math.sin(ang) * r);
+      const v = [[q(a, rBottom, y), off], [q(b, rBottom, y), off], [q(b, rTop, y + h), k], [q(a, rTop, y + h), k]];
+      for (const j of [0, 1, 2, 0, 2, 3]) this.beams.vert(v[j][0], n, v[j][1]);
+    }
   }
   // x,z = centro; y = base
   box(x, y, z, w, h, d, color, opt = {}) {

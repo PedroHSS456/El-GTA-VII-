@@ -6,6 +6,7 @@ import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { UI, DEFAULTS } from './ui.js';
 import { hash } from './rng.js';
+import { Post } from './post.js';
 
 const SAVE = 'elgta7';
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
@@ -17,12 +18,14 @@ class App {
     try { stored = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { /* primeira vez */ }
     const d = DEFAULTS(), s = stored.settings || {};
     this.data = { worlds: stored.worlds || [], last: stored.last || null };
-    this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout } };
+    this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
+    if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.1, 900);
     this.sky = new Sky(this.scene);
+    this.post = new Post(this.renderer);
     this.player = new Player();
     this.audio = new Audio(this.settings.volumes);
     this.audio.onSong = (song) => !this.ui?.open && this.toast(song.name, `♪ ${song.jp}`);
@@ -132,6 +135,8 @@ class App {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
+    this.post.resize();
+    document.body.classList.toggle('low', this.settings.quality === 'baixa');
     this.input.applyLayout($('touch'));
   }
 
@@ -142,8 +147,8 @@ class App {
     const hints = $('hints');
     hints.hidden = !(inGame && dev !== 'touch');
     hints.innerHTML = (dev === 'pad'
-      ? [['A', 'Pular'], ['X', 'Correr'], ['B', 'Agachar'], ['Y', 'Nivelar'], ['☰', 'Pausa']]
-      : [['Espaço', 'Pular'], ['Shift', 'Correr'], ['C', 'Agachar'], ['V', 'Nivelar'], ['Esc', 'Pausa']])
+      ? [['A', 'Pular'], ['R2', 'Correr'], ['B', 'Agachar'], ['L2', 'Aproximar'], ['R3', 'Nivelar'], ['☰', 'Pausa']]
+      : [['Espaço', 'Pular'], ['Shift', 'Correr'], ['C', 'Agachar'], ['Z', 'Aproximar'], ['V', 'Nivelar'], ['Esc', 'Pausa']])
       .map(([k, t]) => `<span><i>${k}</i>${t}</span>`).join('');
     hints.classList.remove('fade'); void hints.offsetWidth; hints.classList.add('fade');
     if (!inGame) $('toast').classList.remove('show');
@@ -179,7 +184,7 @@ class App {
     else this.hour = FIXED_HOURS[s.time];
 
     if (this.playing && !this.ui.open) {
-      const k = s.sens / 5;
+      const k = (s.sens / 5) * (input.zoomed ? 0.45 : 1);
       p.look(input.lookX * k, input.lookY * k * (s.invertY ? -1 : 1));
       if (input.levelPressed) p.pitch = 0;
       p.update(dt, this.world, input, {
@@ -189,6 +194,8 @@ class App {
       if ((this.saveTimer += dt) > 5) { this.saveTimer = 0; this.save(); }
     }
     p.apply(this.camera);
+    const fov = s.fov * (this.playing && input.zoomed ? 0.45 : 1);
+    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 10); this.camera.updateProjectionMatrix(); }
     if (!this.playing) { // menu: a câmera passeia devagar
       this.camera.position.y = 3.4;
       this.camera.rotation.set(0.02, p.yaw + Math.sin(now / 16000) * 0.35, 0, 'YXZ');
@@ -207,7 +214,8 @@ class App {
       this.toast(DISTRICT_NAMES[district], `${h}:${m}`);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (s.quality === 'baixa') { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
+    else this.post.render(this.scene, this.camera, this.sky, this.world, now / 1000);
     this.frames++; this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps`; this.frames = 0; this.fpsTime = 0; }
   }

@@ -19,7 +19,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity implements InputManager.InputDeviceListener {
     private WebView web;
     private final float[] axes = new float[4];
-    private int keys = 0, hat = 0;
+    private int keys = 0, hat = 0, triggers = 0;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -74,10 +74,10 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
 
     @Override public void onInputDeviceAdded(int id) { countPads(); }
     @Override public void onInputDeviceChanged(int id) { }
-    @Override public void onInputDeviceRemoved(int id) { keys = 0; hat = 0; countPads(); }
+    @Override public void onInputDeviceRemoved(int id) { keys = 0; hat = 0; triggers = 0; countPads(); }
 
     private void sendPad() {
-        js("nativePad && window.nativePad([" + axes[0] + "," + axes[1] + "," + axes[2] + "," + axes[3] + "]," + (keys | hat) + ")");
+        js("nativePad && window.nativePad([" + axes[0] + "," + axes[1] + "," + axes[2] + "," + axes[3] + "]," + (keys | hat | triggers) + ")");
     }
 
     // índices do mapeamento padrão de controle (o mesmo do Xbox)
@@ -89,6 +89,8 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
             case KeyEvent.KEYCODE_BUTTON_Y: return 3;
             case KeyEvent.KEYCODE_BUTTON_L1: return 4;
             case KeyEvent.KEYCODE_BUTTON_R1: return 5;
+            case KeyEvent.KEYCODE_BUTTON_L2: return 6;
+            case KeyEvent.KEYCODE_BUTTON_R2: return 7;
             case KeyEvent.KEYCODE_BUTTON_SELECT: return 8;
             case KeyEvent.KEYCODE_BUTTON_START: return 9;
             case KeyEvent.KEYCODE_BUTTON_THUMBL: return 10;
@@ -124,6 +126,9 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         axes[3] = e.getAxisValue(z ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY);
         float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         hat = (hy < -0.5f ? 1 << 12 : 0) | (hy > 0.5f ? 1 << 13 : 0) | (hx < -0.5f ? 1 << 14 : 0) | (hx > 0.5f ? 1 << 15 : 0);
+        float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+        float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+        triggers = (lt > 0.4f ? 1 << 6 : 0) | (rt > 0.4f ? 1 << 7 : 0);
         sendPad();
         return true;
     }

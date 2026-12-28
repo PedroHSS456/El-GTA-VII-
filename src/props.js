@@ -1,4 +1,6 @@
 // Catálogo de peças do mundo. Convenção: a "frente" de cada peça olha para +z.
+import { vertical, horizontal, POST } from './signs.js';
+
 const DARK = '#2b2a33', GLASS = '#33465a', LIT = '#ffd58a', COOL = '#bfe6ff';
 const WALLS = ['#e8dcc4', '#c9b79c', '#b7c4c2', '#d8b4a0', '#9fa8b5', '#e6e1d8', '#8d7b6c', '#a7b59a', '#cfa38a'];
 const ROOFS = ['#3d4a5c', '#5a3e3a', '#2f4f4f', '#6b5b73', '#44484f', '#7a4b3a'];
@@ -50,12 +52,10 @@ export function apartment(b, r, w, d, floors) {
   b.box(-w / 4, h + 0.3, -d / 5, 1.6, 0.9, 1.2, '#c8c6c0', { solid: true });
   b.cyl(w / 4, h + 0.3, 0, 0.9, 0.9, 1.4, '#9aa3a8', 8, { solid: true });
   b.box(w / 2 - 0.4, h + 0.3, d / 2 - 0.4, 0.08, 2.4, 0.08, DARK);
-  const sx = r.chance(0.5) ? w / 2 - 0.3 : -w / 2 + 0.3, color = r.pick(SIGNS);
-  b.box(sx, 3.6, d / 2 + 1.15, 0.25, Math.min(h - 4, 4.5), 0.8, color, { glow: true });
-  for (let y = 4; y < Math.min(h - 1, 7.6); y += 0.75) {
-    b.box(sx, y, d / 2 + 1.15, 0.29, 0.14, r.range(0.3, 0.6), DARK);
-    b.box(sx, y + 0.22, d / 2 + 1.15, 0.29, 0.2, 0.1, DARK);
-  }
+  const sx = r.chance(0.5) ? w / 2 - 0.3 : -w / 2 + 0.3, tall = Math.min(h - 3.6, 4);
+  b.box(sx, 3.2, d / 2 + 0.95, 0.12, tall, 1.0, DARK);
+  const id = r.int(0, 7);
+  for (const [dx, dir] of [[0.08, 1], [-0.08, 3]]) b.at(sx + dx, d / 2 + 0.95, dir).plate(0, 3.25, 0, 0.92, tall - 0.1, vertical(id));
 }
 
 export function shopFront(b, r, w, d) {
@@ -64,8 +64,30 @@ export function shopFront(b, r, w, d) {
   for (let x = -w / 2 + 0.7; x <= w / 2 - 0.6; x += 1.5) b.box(x, 0.1, d / 2 + 0.09, 0.08, 2.2, 0.06, DARK);
   b.box(0, 2.55, d / 2 + 0.55, w - 0.8, 0.14, 1.1, color, { solid: true });
   for (let x = -w / 2 + 0.9; x < w / 2 - 0.7; x += 1.1) b.box(x, 2.05, d / 2 + 1.05, 0.95, 0.5, 0.05, r.pick(['#2f4a6d', '#8c2f39', '#f4f1e8']));
-  b.box(0, 2.8, d / 2 + 0.08, w * 0.6, 0.6, 0.1, '#f4f1e8', { glow: true });
-  for (let x = -w * 0.22; x <= w * 0.22; x += 0.7) b.box(x, 2.92, d / 2 + 0.16, r.range(0.25, 0.45), r.range(0.2, 0.36), 0.04, DARK);
+  b.plate(0, 2.74, d / 2 + 0.14, Math.min(w * 0.7, 4.2), 0.78, horizontal(r.int(0, 5)));
+  for (const x of [-w / 2 + 0.9, w / 2 - 0.9]) chochin(b.at(x, d / 2 + 1.15), 1.65);
+}
+
+export function chochin(b, y) {
+  b.box(0, y + 0.42, 0, 0.14, 0.07, 0.14, DARK);
+  b.cyl(0, y + 0.22, 0, 0.21, 0.13, 0.2, '#ff5a3c', 8, { glow: true });
+  b.cyl(0, y + 0.02, 0, 0.13, 0.21, 0.2, '#ff5a3c', 8, { glow: true });
+  b.box(0, y - 0.05, 0, 0.14, 0.07, 0.14, DARK);
+}
+
+export function postbox(b) {
+  b.box(0, 0, 0, 0.3, 0.45, 0.3, DARK);
+  b.box(0, 0.45, 0, 0.65, 0.85, 0.5, '#c4332b', { solid: true });
+  b.box(0, 1.3, 0, 0.75, 0.12, 0.6, '#a82a24');
+  b.plate(0, 0.8, 0.26, 0.5, 0.16, POST);
+}
+
+// semáforo japonês, deitado
+export function signal(b) {
+  b.cyl(0, 0, 0, 0.1, 0.09, 4.8, '#8f969c', 6, { solid: true });
+  b.box(-0.8, 4.6, 0, 1.6, 0.1, 0.1, '#8f969c');
+  b.box(-1.5, 4.45, 0, 1.25, 0.42, 0.22, '#dfe2e4');
+  ['#2fd6b0', '#5a4a1c', '#5a1c1c'].forEach((c, i) => b.box(-1.88 + i * 0.38, 4.54, 0.13, 0.24, 0.24, 0.04, c, { glow: i === 0 }));
 }
 
 export function konbini(b, r) {
@@ -74,7 +96,9 @@ export function konbini(b, r) {
   b.box(0, 0.1, 2.52, 9.6, 2.4, 0.08, '#e8f7ff', { glow: true });
   for (let x = -4.8; x <= 4.8; x += 1.6) b.box(x, 0.1, 2.6, 0.08, 2.4, 0.05, '#5d6a70');
   ['#2e9e6b', '#f4f1e8', '#e8743b'].forEach((c, i) => b.box(0, 2.7 + i * 0.25, 2.55, 11.1, 0.25, 0.12, c, { glow: true }));
+  b.plate(0, 3.55, 2.72, 5, 0.9, horizontal(0));
   for (let x = -3; x <= 3; x += 2) vending(b.at(x * 1.5, 3.1), r);
+  postbox(b.at(5.9, 3));
 }
 
 export function vending(b, r) {
@@ -109,6 +133,7 @@ export function lamp(b) {
   b.cyl(0, 0, 0, 0.09, 0.07, 4.4, '#3b4048', 5, { solid: true });
   b.box(0, 4.35, 0.35, 0.1, 0.1, 0.8, '#3b4048');
   b.box(0, 4.18, 0.72, 0.38, 0.18, 0.38, '#ffe3a3', { glow: true });
+  b.beam(0, 0.2, 0.72, 2.1, 0.22, 3.98, '#8a6a38');
 }
 
 export function tree(b, r, kind = r.pick(['green', 'green', 'sakura', 'maple', 'pine'])) {
@@ -162,6 +187,7 @@ export function stoneLantern(b) {
   b.box(0, 0, 0, 0.6, 0.2, 0.6, '#98948c', { solid: true });
   b.box(0, 0.2, 0, 0.22, 0.8, 0.22, '#a5a199');
   b.box(0, 1.0, 0, 0.5, 0.35, 0.5, '#ffdc9a', { glow: true });
+  b.beam(0, 0, 0, 1.1, 0.25, 1.1, '#6a4a24', 8);
   b.cyl(0, 1.35, 0, 0.55, 0.05, 0.35, '#8a867f', 4);
 }
 
@@ -173,4 +199,48 @@ export function shrine(b, r) {
   b.roof(0, 3.3, 0, 8.4, 2.2, 7, '#34404c', '#8c3b2e');
   b.collide(0, 3.3, 0, 8, 1.0, 4.4);
   b.box(0, 2.4, 2.1, 0.7, 0.7, 0.7, '#ffcf8a', { glow: true });
+}
+
+// ---------- campo no clima de Stray: tudo tomado pelo mato, chapa enferrujada, fios e lanternas ----------
+export function vines(b, r, x, top, z, width) {
+  for (let i = 0; i < width * 3; i++) {
+    const len = r.range(0.3, 1.8);
+    b.box(x + r.range(-width / 2, width / 2), top - len, z + r.range(0, 0.08), r.range(0.1, 0.3), len, 0.06, r.pick(['#3f6b42', '#557f45', '#6d9450']));
+  }
+}
+
+export function moss(b, r, x, z, size) { b.cyl(x, 0, z, size, size * 0.6, r.range(0.03, 0.09), r.pick(['#5c7f3e', '#6f8f45', '#4d7040']), 7); }
+
+export function drum(b, r) {
+  b.cyl(0, 0, 0, 0.38, 0.38, 0.95, r.pick(['#8a4f32', '#4f6f73', '#9a7a3a']), 9, { solid: true });
+  b.cyl(0, 0.3, 0, 0.4, 0.4, 0.07, '#5a3a2a', 9); b.cyl(0, 0.7, 0, 0.4, 0.4, 0.07, '#5a3a2a', 9);
+}
+
+export function pipes(b, len) {
+  b.box(0, 0.35, 0, len, 0.42, 0.42, '#6f7a72', { solid: true });
+  for (let x = -len / 2 + 0.8; x < len / 2; x += 2.2) { b.box(x, 0, 0, 0.16, 0.36, 0.5, '#4a4f50'); b.box(x + 0.5, 0.33, 0, 0.2, 0.47, 0.47, '#8a4f32'); }
+}
+
+export function shack(b, r) {
+  const w = r.range(4.5, 6), d = r.range(3.6, 4.4), wall = r.pick(['#7d8a80', '#8b6f57', '#6f7f8a']);
+  b.box(0, 0, 0, w, 2.5, d, wall, { solid: true });
+  for (let x = -w / 2 + 0.2; x < w / 2; x += 0.34) b.box(x, 0, d / 2 + 0.02, 0.07, 2.5, 0.05, '#5d5a55');
+  for (let i = 0; i < 9; i++) b.box(-w / 2 + (i + 0.5) * (w / 9), 2.5 + (i % 2) * 0.05, 0.2, w / 9, 0.12, d + 0.9, i % 3 ? '#8a5a3c' : '#6e6a64', { solid: true });
+  b.box(-w / 4, 0, d / 2 + 0.05, 1, 1.9, 0.08, '#3c2e28');
+  b.box(w / 5, 1.0, d / 2 + 0.05, 1.2, 0.8, 0.06, '#ffc877', { glow: true });
+  b.box(w / 2 + 0.15, 1.4, 0, 0.35, 0.55, 0.8, '#b9b8ae');
+  vines(b, r, w / 4, 2.55, d / 2 + 0.65, w / 2);
+  b.plate(-w / 4, 2.0, d / 2 + 0.1, 1.4, 0.34, horizontal(r.int(0, 5)));
+}
+
+// fio de lanternas entre dois postes finos
+export function lanternLine(b, len) {
+  for (const x of [-len / 2, len / 2]) b.cyl(x, 0, 0, 0.09, 0.07, 3.6, '#4c3a30', 5, { solid: true });
+  const sag = (t) => 3.5 - Math.sin(t * Math.PI) * 0.45;
+  for (let i = 0; i < 8; i++) b.line(-len / 2 + (i * len) / 8, sag(i / 8), 0, -len / 2 + ((i + 1) * len) / 8, sag((i + 1) / 8), 0, '#1f1d22', 0.015);
+  for (let i = 1; i < 6; i++) chochin(b.at(-len / 2 + (i * len) / 6, 0), sag(i / 6) - 0.55);
+}
+
+export function fireflies(b, r, count, span) {
+  for (let i = 0; i < count; i++) b.box(r.range(0, span), r.range(0.4, 2.2), r.range(0, span), 0.035, 0.035, 0.035, '#d9ff8a', { glow: true });
 }

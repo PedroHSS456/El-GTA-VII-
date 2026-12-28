@@ -17,7 +17,7 @@ const DROPS = 1400;
 export class Sky {
   constructor(scene) {
     this.top = new THREE.Color(); this.low = new THREE.Color(); this.tmp = new THREE.Color();
-    this.night = 0; this.rain = 0;
+    this.night = 0; this.rain = 0; this.golden = 0; this.shaft = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.scene = scene;
     scene.background = this.low;
     scene.fog = new THREE.Fog(0xffffff, 40, 150);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1);
@@ -29,7 +29,17 @@ export class Sky {
       fragmentShader: 'uniform vec3 top; uniform vec3 low; varying float h; void main(){ gl_FragColor = vec4(mix(low, top, smoothstep(0.0, 0.55, h)),1.); \n#include <colorspace_fragment>\n }',
     }));
     this.dome.renderOrder = -1;
-    this.orb = new THREE.Mesh(new THREE.CircleGeometry(14, 20), new THREE.MeshBasicMaterial({ fog: false }));
+    this.orb = new THREE.Mesh(new THREE.CircleGeometry(14, 20), new THREE.MeshBasicMaterial({ fog: false, depthWrite: false }));
+    // montanhas no horizonte e o Fuji ao norte
+    this.mountains = new THREE.Group();
+    this.farMat = new THREE.MeshBasicMaterial({ fog: false }); this.fujiMat = this.farMat.clone(); this.snowMat = this.farMat.clone();
+    const peak = (mat, ang, r, h, dist, top = 0, y = -6, seg = 24) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(top, r, h, seg, 1, true), mat);
+      m.position.set(Math.sin(ang) * dist, y + h / 2, -Math.cos(ang) * dist); this.mountains.add(m);
+    };
+    for (let i = 0; i < 26; i++) peak(this.farMat, i * 0.2417, 45 + ((i * 37) % 30), 16 + ((i * 53) % 22), 370, 0, -6, 7);
+    peak(this.fujiMat, -0.12, 150, 84, 355, 20);
+    peak(this.snowMat, -0.12, 51.4, 27, 354.4, 19.8, 51);
     const stars = new Float32Array(900);
     for (let i = 0; i < 300; i++) {
       const a = Math.random() * 6.283, y = 0.15 + Math.random() * 0.85, q = Math.sqrt(1 - y * y);
@@ -43,8 +53,20 @@ export class Sky {
     this.rainMesh = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xbfd4ee, transparent: true, opacity: 0.45 }));
     this.rainMesh.frustumCulled = false;
     this.follow = new THREE.Group();
-    this.follow.add(this.dome, this.orb, this.stars);
+    this.follow.add(this.dome, this.orb, this.stars, this.mountains);
     scene.add(this.hemi, this.sun, this.follow, this.rainMesh);
+  }
+
+  // na passagem de brilho só o que emite luz aparece; o resto vira preto e continua escondendo
+  lightPass(world, on) {
+    if (on) {
+      this.saved = { bg: this.scene.background, fog: this.scene.fog.color.clone(), rain: this.rainMesh.visible, beams: world.beams.visible };
+      this.scene.background = null; this.scene.fog.color.setScalar(0);
+    } else { this.scene.background = this.saved.bg; this.scene.fog.color.copy(this.saved.fog); }
+    world.solid.color.setScalar(on ? 0 : 1); world.paint.color.setScalar(on ? 0 : 1);
+    this.dome.visible = this.stars.visible = this.mountains.visible = !on;
+    this.rainMesh.visible = on ? false : this.saved.rain;
+    world.beams.visible = on ? false : this.saved.beams;
   }
 
   resetDrop(i, y) {
@@ -71,12 +93,20 @@ export class Sky {
     this.hemi.intensity = mix(5) * (1 - this.rain * 0.15);
     this.hemi.color.copy(this.top).lerp(this.tmp.set('#ffffff'), 0.65);
     this.night = Math.max(0, Math.min(1, (mix(6) - 0.55) / 0.45));
-    world.glow.color.setScalar(0.62 + mix(6) * 0.38);
+    world.glow.color.setScalar(0.6 + this.night * 0.55 + mix(6) * 0.25);
+    world.sign.color.setScalar(0.55 + mix(6) * 0.35 + this.night * 0.3);
+    world.beams.opacity = this.night * (0.5 + this.rain * 0.3);
+    world.beams.visible = this.night > 0.02;
+    this.golden = Math.max(0, 1 - Math.min(Math.abs(hour - 6.8), Math.abs(hour - 17.4)) / 2);
+    this.farMat.color.copy(this.low).lerp(this.top, 0.55).multiplyScalar(0.82);
+    this.fujiMat.color.copy(this.low).lerp(this.top, 0.75).multiplyScalar(0.8);
+    this.snowMat.color.copy(this.low).lerp(this.tmp.set('#ffffff'), 0.55 * (1 - this.night * 0.7));
 
     const day = hour > 6 && hour < 18.5;
     const ang = (((day ? hour - 6 : hour - 18.5 + 24) % 24) / (day ? 12.5 : 11.5)) * Math.PI;
     const dir = this.orb.position.set(Math.cos(ang), Math.max(0.08, Math.sin(ang)) * 0.8, -0.45).normalize();
-    this.sun.position.copy(dir);
+    this.sun.position.copy(dir); this.sunDir.copy(dir);
+    this.shaft = (day ? 0.3 + this.golden * 0.75 : 0.12) * (1 - this.rain * 0.9);
     this.orb.position.multiplyScalar(380); this.orb.lookAt(0, 0, 0);
     this.orb.material.color.set(day ? '#fff0c4' : '#e8ecff');
     this.orb.visible = this.rain < 0.3;

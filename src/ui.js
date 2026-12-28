@@ -1,13 +1,13 @@
 // Menus: lista limpa à esquerda sobre o mundo vivo, navegável por toque, controle e teclado.
-import { PADS, defaultLayout } from './input.js';
+import { PADS, defaultLayout, LAYOUT_VERSION } from './input.js';
 import { CHANNELS } from './audio.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const SWATCHES = [null, '#ff7a6b', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
+const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
   view: 3, quality: 'media', fps: 60, showFps: false, fov: 75,
-  sens: 5, invertY: false, vibration: true, layout: defaultLayout(),
+  sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
   volumes: { master: 80, music: 60, rain: 70, steps: 70, ambient: 60, ui: 60 },
 });
@@ -211,8 +211,7 @@ export class UI {
     const mark = () => [...stage.children].forEach((c) => c.classList.toggle('sel', c.dataset.id === this.sel));
     const redraw = () => { this.app.input.applyLayout(stage); mark(); this.app.save(); };
     mark();
-    const names = { ls: 'Analógico esquerdo', rs: 'Analógico direito' };
-    card.append(el('b', '', names[p.id] || `Botão ${p.label} · ${p.hint}`), el('small', '', 'Arraste os botões para mudar de lugar'));
+    card.append(el('b', '', p.name || (p.icon ? 'Menu · Pausa' : `${p.label} · ${p.hint}`)), el('small', '', 'Arraste os botões para mudar de lugar'));
     const range = (label, min, max, get, set) => {
       const r = el('label'), i = el('input');
       Object.assign(i, { type: 'range', min, max, value: get() });
@@ -220,11 +219,11 @@ export class UI {
       r.append(el('span', '', label), i); card.append(r);
     };
     range('Tamanho', 6, 46, () => l.s, (v) => (l.s = v));
-    range('Opacidade', 10, 100, () => l.a ?? 70, (v) => (l.a = v));
+    range('Opacidade', 10, 100, () => l.a ?? 90, (v) => (l.a = v));
     const colors = el('div', 'colors');
     for (const c of SWATCHES) {
       const b = el('button', (l.c || null) === c ? 'on' : '');
-      b.style.background = c || p.color || '#f3efe6'; b.title = c || 'padrão';
+      b.style.background = c || '#ffffff'; b.title = c || 'padrão';
       b.onclick = () => { l.c = c; redraw(); this.render(false); }; colors.append(b);
     }
     const actions = el('div', 'actions');

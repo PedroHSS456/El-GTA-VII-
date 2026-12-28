@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
+import { signAtlas, STOP } from './signs.js';
 import { hash, hashSeed, noise, rng } from './rng.js';
 
 export const SIZE = 48;
@@ -15,6 +16,10 @@ export class World {
     this.chunks = new Map(); this.queue = []; this.radius = 3; this.center = null;
     this.solid = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.atlas = signAtlas();
+    this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
+    this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.beams = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.spawn = this.findSpawn();
   }
 
@@ -60,6 +65,12 @@ export class World {
       local.box(5, 0.03, i, 2, 0.012, 0.5, '#e9e6dc');
     }
 
+    if (roadW && roadN && (kind === 'centro' || kind === 'bairro')) {
+      P.signal(local.at(5.4, -5.4));
+      local.decal(9, 0.035, -2, 3.4, 1.4, STOP);
+    }
+    if (kind === 'bairro' && roadN && r.chance(0.25)) P.postbox(local.at(14, 5.3, 2));
+
     const area = local.at(LOT0 + 1, LOT0 + 1), span = SIZE - LOT0 * 2 - 2; // 34 m úteis
     if (paved) this.downtown(area, r, span);
     else if (kind === 'bairro') this.residential(area, r, span);
@@ -67,7 +78,7 @@ export class World {
     else this.woods(area, r, span);
 
     const group = new THREE.Group();
-    for (const m of [b.solid.mesh(this.solid), b.glow.mesh(this.glow)]) if (m) group.add(m);
+    for (const k of ['solid', 'glow', 'sign', 'paint', 'beams']) { const m = b[k].mesh(this[k]); if (m) group.add(m); }
     return { group, colliders: b.colliders, kind };
   }
 
@@ -151,7 +162,16 @@ export class World {
     for (let i = 0; i < 4; i++) {
       const plot = a.at((i % 2) * (span / 2) + span / 4, (i < 2 ? 0 : span / 2) + span / 4);
       const roll = r();
-      if (roll < 0.42) { // arrozal
+      if (roll < 0.22) { // vila tomada pelo mato
+        const spot = plot.at(0, 0, r.int(0, 3));
+        P.shack(spot.at(-3, -3), r); P.shack(spot.at(4, 1, 3), r);
+        P.lanternLine(spot.at(-1, 3.5), 9);
+        for (let k = r.int(3, 6); k > 0; k--) P.drum(spot.at(r.range(-7, 7), r.range(-7, 7)), r);
+        P.pipes(spot.at(-1, 6.8), 11);
+        for (let k = 0; k < 12; k++) P.moss(spot, r, r.range(-7, 7), r.range(-7, 7), r.range(0.4, 1.4));
+        for (let k = 0; k < 40; k++) P.grass(spot.at(r.range(-7, 7), r.range(-7, 7)), r);
+        P.fireflies(spot.at(-6, -6), r, 14, 12);
+      } else if (roll < 0.42) { // arrozal
         plot.box(0, 0, 0, 14.5, 0.03, 14.5, '#7ea3a8');
         for (const [x, z, w, d] of [[0, -7.4, 15, 0.5], [0, 7.4, 15, 0.5], [-7.4, 0, 0.5, 15], [7.4, 0, 0.5, 15]]) plot.box(x, 0, z, w, 0.28, d, '#8d7355', { solid: true });
         for (let x = -6; x <= 6; x += 1.5) for (let z = -6; z <= 6; z += 1.1) plot.cyl(x + r.range(-0.2, 0.2), 0, z, 0.12, 0, r.range(0.25, 0.45), '#b5c46a', 3);
@@ -188,6 +208,10 @@ export class World {
       return;
     }
     const grove = r.chance(0.3);
+    for (let k = 0; k < 22; k++) P.moss(a, r, r.range(-3, 37), r.range(-3, 37), r.range(0.6, 2.4));
+    P.fireflies(a, r, 30, span);
+    if (r.chance(0.35)) P.pipes(a.at(r.range(8, 26), r.range(8, 26), r.int(0, 3)), r.range(8, 14));
+    if (r.chance(0.3)) { const c = a.at(r.range(6, 28), r.range(6, 28), r.int(0, 3)); P.car(c, r); P.vines(c, r, 0, 1.6, 1.0, 1.6); for (let k = 0; k < 14; k++) P.grass(c.at(r.range(-1.6, 1.6), r.range(-2.4, 2.4)), r); }
     for (let x = 0; x <= span; x += 6) for (let z = 0; z <= span; z += 6) {
       if (r.chance(0.28)) continue;
       const spot = a.at(x + r.range(-2, 2), z + r.range(-2, 2));
@@ -245,5 +269,5 @@ export class World {
   }
 
   drop(key, c) { this.scene.remove(c.group); c.group.children.forEach((m) => m.geometry.dispose()); this.chunks.delete(key); }
-  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); this.solid.dispose(); this.glow.dispose(); }
+  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); for (const k of ['solid', 'glow', 'sign', 'paint', 'beams', 'atlas']) this[k].dispose(); }
 }
