@@ -9,6 +9,13 @@ import { hash } from './rng.js';
 import { Post } from './post.js';
 
 const SAVE = 'elgta7';
+// otimização: só muda o custo interno, nunca desliga um efeito que você ligou
+const OPT = [
+  { scale: 1, shadow: 1536, grass: 40, rich: Infinity, rain: 1 },
+  { scale: 0.95, shadow: 1024, grass: 34, rich: 110, rain: 0.8 },
+  { scale: 0.87, shadow: 768, grass: 24, rich: 60, rain: 0.6 },
+  { scale: 0.76, shadow: 512, grass: 14, rich: 28, rain: 0.4 },
+];
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
 const $ = (id) => document.getElementById(id);
 
@@ -135,7 +142,7 @@ class App {
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100) * OPT[this.settings.opt].scale);
     this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
@@ -219,8 +226,10 @@ class App {
     }
 
     if (!s.rays) this.world.beams.visible = false;
-    this.world.cull(p.x, p.z);
-    this.sky.shadows(this.renderer, s.shadows, this.camera, this.world);
+    const opt = OPT[s.opt];
+    this.sky.dropScale = opt.rain;
+    this.world.cull(p.x, p.z, opt.grass, opt.rich);
+    this.sky.shadows(this.renderer, s.shadows, this.camera, this.world, opt.shadow);
     // motion blur: quanto a câmera girou desde o quadro anterior
     const r = this.camera.rotation, m = this.post.final.uniforms.motion.value, vfov = (this.camera.fov * Math.PI) / 180;
     const dyaw = Math.atan2(Math.sin(r.y - (this.yaw0 ?? r.y)), Math.cos(r.y - (this.yaw0 ?? r.y))), dpitch = r.x - (this.pitch0 ?? r.x);

@@ -95,6 +95,7 @@ export class World {
       if (!m) continue;
       m.receiveShadow = k === 'solid' || k === 'detail' || k === 'paint'; m.castShadow = k === 'solid';
       if (k === 'detail') group.userData.detail = m;
+      if (k === 'solid' || k === 'detail') (group.userData.lit ||= []).push(m);
       group.add(m);
     }
     return { group, colliders: b.colliders, kind };
@@ -277,10 +278,15 @@ export class World {
   }
 
   // grama e musgo só perto do jogador
-  cull(x, z) {
+  // `grass`: até onde desenhar miudezas; `rich`: até onde usar o material PBR (longe não dá para notar)
+  cull(x, z, grass, rich) {
     for (const c of this.chunks.values()) {
-      const d = c.group.userData.detail;
-      if (d) { const s = d.geometry.boundingSphere; d.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < 40; }
+      const { detail, lit } = c.group.userData;
+      if (detail) { const s = detail.geometry.boundingSphere; detail.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < grass; }
+      if (lit) {
+        const s = lit[0].geometry.boundingSphere, m = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < rich ? this.solid : this.lambert;
+        for (const mesh of lit) mesh.material = m;
+      }
     }
   }
 

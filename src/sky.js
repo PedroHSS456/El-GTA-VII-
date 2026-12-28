@@ -33,7 +33,7 @@ function cloudTexture() {
 export class Sky {
   constructor(scene) {
     this.top = new THREE.Color(); this.low = new THREE.Color(); this.tmp = new THREE.Color();
-    this.night = 0; this.rain = 0; this.golden = 0; this.shaft = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.scene = scene;
+    this.night = 0; this.rain = 0; this.dropScale = 1; this.golden = 0; this.shaft = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.scene = scene;
     scene.background = this.low;
     scene.fog = new THREE.Fog(0xffffff, 40, 150);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1);
@@ -99,8 +99,11 @@ export class Sky {
   }
 
   // o mundo é parado: o mapa de sombras só é refeito quando você anda ou o sol muda
-  shadows(renderer, on, camera, world) {
+  shadows(renderer, on, camera, world, size) {
     this.sun.castShadow = on;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.shadowKey = '';
+    }
     const cx = Math.round(camera.position.x / 5) * 5, cz = Math.round(camera.position.z / 5) * 5, d = this.sunDir;
     const key = `${on},${cx},${cz},${Math.round(d.x * 60)},${Math.round(d.y * 60)},${world.chunks.size},${world.seed}`;
     if (key === this.shadowKey) return;
@@ -158,7 +161,7 @@ export class Sky {
 
     this.rainMesh.visible = this.rain > 0.02;
     if (this.rainMesh.visible) {
-      const n = Math.floor(DROPS * Math.min(1, this.rain));
+      const n = Math.floor(DROPS * Math.min(1, this.rain) * this.dropScale);
       for (let k = 0; k < n; k++) {
         const o = k * 6, fall = dt * 17;
         this.drops[o + 1] -= fall; this.drops[o + 4] -= fall;

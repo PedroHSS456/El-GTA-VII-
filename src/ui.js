@@ -6,7 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
-  view: 3, res: 75, aa: 1, shadows: true, blur: true, pbr: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
+  view: 3, opt: 2, res: 75, aa: 1, shadows: true, blur: true, pbr: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
   sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
   volumes: { master: 80, music: 60, rain: 70, steps: 70, ambient: 60, ui: 60 },
@@ -173,6 +173,7 @@ export class UI {
     const set = (k) => [() => s[k], (v) => (s[k] = v)];
     if (this.tab === 0) {
       this.slider('Distância de visão', 2, 6, 1, ...set('view'), (v) => `${v * 48} m`);
+      this.choice('Otimização', [[0, 'Sem'], [1, 'Baixa'], [2, 'Média'], [3, 'Alta']], ...set('opt'));
       this.slider('Resolução', 50, 100, 5, ...set('res'), pct);
       this.choice('Suavizar serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa'));
       this.toggle('Texturas PBR', 'pbr');
