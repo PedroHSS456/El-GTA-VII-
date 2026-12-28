@@ -57,7 +57,7 @@ function buildTexture(done) {
   const t = new THREE.DataArrayTexture(data, PX, PX, LAYERS.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
     done(t);
   };
   setTimeout(step, 500);
@@ -65,8 +65,6 @@ function buildTexture(done) {
 
 let texture = null, building = false;
 const waiting = [];
-export const black = { value: 0 }; // passagem de brilho: apaga também o reflexo
-
 // chama `ready` quando as texturas estiverem prontas
 export function prepare(ready) {
   if (texture) return ready();
@@ -80,22 +78,21 @@ export const isReady = () => !!texture;
 export function pbrMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.surf = { value: texture }; s.uniforms.black = black;
+    s.uniforms.surf = { value: texture };
     s.vertexShader = 'attribute float layer; flat varying float vLayer; varying vec3 vW, vN;\n' + s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = layer; vW = position; vN = normal;');
-    s.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray surf; uniform float black; flat varying float vLayer; varying vec3 vW, vN; vec4 sf; vec3 tA, bA;\n' + s.fragmentShader
+    s.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray surf; flat varying float vLayer; varying vec3 vW, vN; vec4 sf; vec3 tA, bA;\n' + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 an = abs(vN); vec2 uv;
         if (an.y > an.x && an.y > an.z) { uv = vW.xz; tA = vec3(1,0,0); bA = vec3(0,0,1); }
         else if (an.x > an.z) { uv = vW.zy; tA = vec3(0,0,1); bA = vec3(0,1,0); }
         else { uv = vW.xy; tA = vec3(1,0,0); bA = vec3(0,1,0); }
         sf = texture(surf, vec3(uv * 0.5, floor(vLayer + 0.5)));
-        diffuseColor.rgb *= sf.a * 1.5;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sf.b;')
+        diffuseColor.rgb *= max(0.25, 1.0 + (sf.a * 1.5 - 1.0) * 2.1);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b * 0.85, 0.2, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 bump = sf.rg * 2.0 - 1.0;
-        normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));`)
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= 1.0 - black;\n#include <fog_fragment>');
+        vec2 bump = (sf.rg * 2.0 - 1.0) * 2.2;
+        normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));`);
   };
   return m;
 }

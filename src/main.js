@@ -134,8 +134,9 @@ class App {
   }
 
   resize() {
-    const ratio = { baixa: 0.6, media: 0.85, alta: 1 }[this.settings.quality];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * ratio);
+    const ratio = { baixa: 1, media: 1.25, alta: 1.5 }[this.settings.quality];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, ratio) * (this.scale || 1));
+    this.post.setSamples(this.settings.quality === 'alta' ? 2 : 0);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
@@ -163,6 +164,14 @@ class App {
     t.innerHTML = ''; const a = document.createElement('b'), c = document.createElement('small');
     a.textContent = title; c.textContent = sub; t.append(a, c);
     t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  }
+
+  // FPS baixo: desenha em resolução um pouco menor; sobrou folga: volta a subir
+  autoScale(fps) {
+    const goal = this.settings.fps || 60, old = this.scale || 1;
+    if (fps < Math.min(goal, 45) * 0.9) this.scale = Math.max(0.65, old - 0.1);
+    else if (fps > goal * 0.93) this.scale = Math.min(1, old + 0.05);
+    if ((this.scale || 1) !== old) this.resize();
   }
 
   rainAmount() {
@@ -219,14 +228,16 @@ class App {
     }
 
     if (s.quality === 'baixa') { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
-    else this.post.render(this.scene, this.camera, this.sky, this.world, now / 1000);
+    else this.post.render(this.scene, this.camera, this.sky, now / 1000);
     if (this.booting !== false) {
       this.booting = (this.booting || 0) + 1;
       if (this.booting === 1) $('boot').hidden = true;
       if (this.booting > 90) { this.booting = false; localStorage.removeItem(SAVE + 'boot'); }
     }
     this.frames++; this.fpsTime += dt;
-    if (this.fpsTime >= 0.5) { $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps`; this.frames = 0; this.fpsTime = 0; }
+    if (this.fpsTime >= 2) this.autoScale(this.frames / this.fpsTime);
+    if (this.fpsTime >= 0.5 && this.settings.showFps) $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps`;
+    if (this.fpsTime >= 2) { this.frames = 0; this.fpsTime = 0; }
   }
 }
 

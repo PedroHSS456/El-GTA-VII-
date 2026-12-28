@@ -9,8 +9,8 @@ const target = (opt = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.Hal
 export class Post {
   constructor(renderer) {
     this.renderer = renderer;
-    this.main = target({ depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
-    this.light = target({ depthBuffer: true });
+    this.main = target({ depthBuffer: true, samples: 0, depthTexture: new THREE.DepthTexture(4, 4) });
+    this.light = target();
     this.a = target(); this.b = target(); this.c = target(); this.d = target(); this.rays = target();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -22,14 +22,18 @@ export class Post {
         c += (texture2D(map, vUv + step*3.23).rgb + texture2D(map, vUv - step*3.23).rgb) * .07;
         gl_FragColor = vec4(c, 1.); }`, { map: { value: null }, step: { value: new THREE.Vector2() } });
 
+    this.bright = pass(`uniform sampler2D map; uniform float limit;
+      void main(){ vec3 c = texture2D(map, vUv).rgb; float m = max(c.r, max(c.g, c.b));
+        gl_FragColor = vec4(c * clamp((m - limit) * 2.5, 0., 1.), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
+
     // marcha em direção ao sol somando só o céu visível (o que não tem geometria na frente)
     this.shaft = pass(`uniform sampler2D depth; uniform vec2 sun; uniform float aspect;
-      void main(){ vec2 d = (sun - vUv) / 28.; vec2 p = vUv; float sum = 0., w = 1.;
-        for (int i = 0; i < 28; i++) { p += d;
+      void main(){ vec2 d = (sun - vUv) / 16.; vec2 p = vUv; float sum = 0., w = 1.;
+        for (int i = 0; i < 16; i++) { p += d;
           float sky = step(0.99999, texture2D(depth, p).r);
           vec2 q = (p - sun) * vec2(aspect, 1.);
-          sum += sky * w * exp(-dot(q, q) * 14.); w *= .95; }
-        gl_FragColor = vec4(vec3(sum / 14.), 1.); }`, { depth: { value: this.main.depthTexture }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 } });
+          sum += sky * w * exp(-dot(q, q) * 14.); w *= .91; }
+        gl_FragColor = vec4(vec3(sum / 8.), 1.); }`, { depth: { value: this.main.depthTexture }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 } });
 
     this.final = pass(`uniform sampler2D map, bloomA, bloomB, rays; uniform vec3 sunColor, shadowTint, lightTint; uniform float bloom, shaft, sat, time;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
@@ -53,6 +57,8 @@ export class Post {
     this.tmp = new THREE.Vector3(); this.size = new THREE.Vector2();
   }
 
+  setSamples(n) { if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } }
+
   resize() {
     this.renderer.getDrawingBufferSize(this.size);
     const w = this.size.x, h = this.size.y;
@@ -70,13 +76,13 @@ export class Post {
     u.map.value = tmp.texture; u.step.value.set(0, 1 / out.height); this.draw(this.blur, out);
   }
 
-  render(scene, camera, sky, world, time) {
+  render(scene, camera, sky, time) {
     const r = this.renderer;
     r.setRenderTarget(this.main); r.render(scene, camera);
 
-    sky.lightPass(world, true);
-    r.setRenderTarget(this.light); r.render(scene, camera);
-    sky.lightPass(world, false);
+    // separa só o que brilha, em baixa resolução
+    this.bright.uniforms.limit.value = 0.98 - sky.night * 0.45;
+    this.draw(this.bright, this.light);
     this.gauss(this.light, this.b, this.a);
     this.gauss(this.a, this.d, this.c);
 
