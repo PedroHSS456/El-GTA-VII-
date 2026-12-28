@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
+import { pbrMaterial } from './pbr.js';
 import { signAtlas, STOP } from './signs.js';
 import { hash, hashSeed, noise, rng } from './rng.js';
 
@@ -14,13 +15,22 @@ export class World {
   constructor(scene, seedText) {
     this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText);
     this.chunks = new Map(); this.queue = []; this.radius = 3; this.center = null;
-    this.solid = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.pbr = null; this.solid = this.lambert;
     this.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.atlas = signAtlas();
     this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
     this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
     this.beams = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.spawn = this.findSpawn();
+  }
+
+  // qualidade "Baixa" usa o material simples; média e alta usam PBR
+  setPbr(on) {
+    const next = on ? (this.pbr ||= pbrMaterial()) : this.lambert;
+    if (next === this.solid) return;
+    for (const c of this.chunks.values()) for (const m of c.group.children) if (m.material === this.solid) m.material = next;
+    this.solid = next;
   }
 
   district(cx, cz) {
@@ -269,5 +279,5 @@ export class World {
   }
 
   drop(key, c) { this.scene.remove(c.group); c.group.children.forEach((m) => m.geometry.dispose()); this.chunks.delete(key); }
-  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); for (const k of ['solid', 'glow', 'sign', 'paint', 'beams', 'atlas']) this[k].dispose(); }
+  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); this.lambert.dispose(); this.pbr?.dispose(); for (const k of ['glow', 'sign', 'paint', 'beams', 'atlas']) this[k].dispose(); }
 }

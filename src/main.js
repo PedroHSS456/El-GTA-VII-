@@ -70,6 +70,7 @@ class App {
     this.world?.dispose();
     this.world = new World(this.scene, w.seed);
     this.world.radius = this.settings.view;
+    this.world.setPbr(this.settings.quality !== 'baixa');
     const p = this.player, at = w.x != null ? w : this.world.spawn;
     Object.assign(p, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: w.yaw ?? -0.18, pitch: w.pitch ?? 0 });
     this.world.update(p.x, p.z, true);
@@ -125,6 +126,7 @@ class App {
     this.camera.fov = s.fov;
     if (this.world) this.world.radius = s.view;
     this.audio.applyVolumes();
+    this.world?.setPbr(s.quality !== 'baixa');
     $('fps').hidden = !s.showFps;
     this.resize();
   }

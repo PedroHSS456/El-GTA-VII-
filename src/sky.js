@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { black } from './pbr.js';
 
 // hora, céu no alto, horizonte, cor do sol, força do sol, força ambiente, brilho das luzes
 const KEYS = [
@@ -63,7 +64,7 @@ export class Sky {
       this.saved = { bg: this.scene.background, fog: this.scene.fog.color.clone(), rain: this.rainMesh.visible, beams: world.beams.visible };
       this.scene.background = null; this.scene.fog.color.setScalar(0);
     } else { this.scene.background = this.saved.bg; this.scene.fog.color.copy(this.saved.fog); }
-    world.solid.color.setScalar(on ? 0 : 1); world.paint.color.setScalar(on ? 0 : 1);
+    black.value = on ? 1 : 0; world.solid.color.setScalar(on ? 0 : 1); world.paint.color.setScalar(on ? 0 : 1);
     this.dome.visible = this.stars.visible = this.mountains.visible = !on;
     this.rainMesh.visible = on ? false : this.saved.rain;
     world.beams.visible = on ? false : this.saved.beams;

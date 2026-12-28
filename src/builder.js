@@ -1,5 +1,6 @@
 // Junta milhares de formas simples em poucas malhas (poucas draw calls = leve no celular).
 import * as THREE from 'three';
+import { LAYER_OF } from './pbr.js';
 
 const colorCache = new Map();
 function rgb(hex) {
@@ -9,7 +10,7 @@ function rgb(hex) {
 }
 
 class Buffer {
-  pos = []; nor = []; col = []; uv = [];
+  pos = []; nor = []; col = []; uv = []; layer = [];
   vert(p, n, k, t) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(k[0], k[1], k[2]); if (t) this.uv.push(t[0], t[1]); }
   tri(a, b, c, color) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
@@ -17,7 +18,7 @@ class Buffer {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const k = rgb(color);
-    for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(nx, ny, nz); this.col.push(k[0], k[1], k[2]); }
+    for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(nx, ny, nz); this.col.push(k[0], k[1], k[2]); this.layer.push(LAYER_OF.get(color) || 0); }
   }
   quad(a, b, c, d, color) { this.tri(a, b, c, color); this.tri(a, c, d, color); }
   mesh(material) {
@@ -27,6 +28,7 @@ class Buffer {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (this.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('layer', new THREE.Float32BufferAttribute(this.layer.length === this.pos.length / 3 ? this.layer : new Array(this.pos.length / 3).fill(0), 1));
     g.computeBoundingSphere();
     return new THREE.Mesh(g, material);
   }
