@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --outfile=www/game.js"
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=chrome70 --outfile=www/game.js"
   },
   "repository": {
     "type": "git",

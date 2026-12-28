@@ -21,6 +21,8 @@ class App {
     this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
+    if (localStorage.getItem(SAVE + 'boot')) this.settings.quality = 'baixa';
+    localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.1, 900);
@@ -218,9 +220,15 @@ class App {
 
     if (s.quality === 'baixa') { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
     else this.post.render(this.scene, this.camera, this.sky, this.world, now / 1000);
+    if (this.booting !== false) {
+      this.booting = (this.booting || 0) + 1;
+      if (this.booting === 1) $('boot').hidden = true;
+      if (this.booting > 90) { this.booting = false; localStorage.removeItem(SAVE + 'boot'); }
+    }
     this.frames++; this.fpsTime += dt;
     if (this.fpsTime >= 0.5) { $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps`; this.frames = 0; this.fpsTime = 0; }
   }
 }
 
-window.app = new App();
+// dois quadros de folga para o "carregando" aparecer antes do trabalho pesado
+requestAnimationFrame(() => requestAnimationFrame(() => (window.app = new App())));

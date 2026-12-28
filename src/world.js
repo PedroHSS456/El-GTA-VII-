@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
-import { pbrMaterial } from './pbr.js';
+import { pbrMaterial, prepare, isReady } from './pbr.js';
 import { signAtlas, STOP } from './signs.js';
 import { hash, hashSeed, noise, rng } from './rng.js';
 
@@ -27,6 +27,8 @@ export class World {
 
   // qualidade "Baixa" usa o material simples; média e alta usam PBR
   setPbr(on) {
+    this.wantPbr = on;
+    if (on && !isReady()) return prepare(() => !this.dead && this.wantPbr && this.setPbr(true));
     const next = on ? (this.pbr ||= pbrMaterial()) : this.lambert;
     if (next === this.solid) return;
     for (const c of this.chunks.values()) for (const m of c.group.children) if (m.material === this.solid) m.material = next;
@@ -279,5 +281,5 @@ export class World {
   }
 
   drop(key, c) { this.scene.remove(c.group); c.group.children.forEach((m) => m.geometry.dispose()); this.chunks.delete(key); }
-  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); this.lambert.dispose(); this.pbr?.dispose(); for (const k of ['glow', 'sign', 'paint', 'beams', 'atlas']) this[k].dispose(); }
+  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); this.dead = true; this.lambert.dispose(); this.pbr?.dispose(); for (const k of ['glow', 'sign', 'paint', 'beams', 'atlas']) this[k].dispose(); }
 }

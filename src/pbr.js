@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { noise } from './rng.js';
 
-const SIZE = 256, PX = 512; // desenho em coordenadas de 256, gerado em 512 para mais detalhe
+const SIZE = 256, PX = 256;
 const list = (s) => s.split(' ');
 // 0 liso, 1 asfalto, 2 concreto, 3 reboco, 4 madeira, 5 telha, 6 terra/mato, 7 metal/chapa, 8 pedra
 const BY_LAYER = {
@@ -35,9 +35,9 @@ const LAYERS = [
   (x, y) => { const row = (y / 64) | 0, j = line(y % 64, 4) * line((x + row * 48) % 96, 4), g = n(x, y, 30, 11); return [j * (0.6 + g * 0.4), 0.8, (0.85 + g * 0.3) * (0.7 + j * 0.3)]; },
 ];
 
-function buildTexture() {
+function buildTexture(done) {
   const data = new Uint8Array(PX * PX * 4 * LAYERS.length), h = new Float32Array(PX * PX);
-  LAYERS.forEach((fn, layer) => {
+  const make = (fn, layer) => {
     const base = layer * PX * PX * 4;
     for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
       const [height, rough, shade] = fn((x * SIZE) / PX, (y * SIZE) / PX), o = base + (y * PX + x) * 4;
@@ -46,22 +46,38 @@ function buildTexture() {
     }
     for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
       const at = (i, j) => h[((j + PX) % PX) * PX + ((i + PX) % PX)], o = base + (y * PX + x) * 4;
-      data[o] = 128 + Math.max(-127, Math.min(127, (at(x - 1, y) - at(x + 1, y)) * 300));
-      data[o + 1] = 128 + Math.max(-127, Math.min(127, (at(x, y - 1) - at(x, y + 1)) * 300));
+      data[o] = 128 + Math.max(-127, Math.min(127, (at(x - 1, y) - at(x + 1, y)) * 150));
+      data[o + 1] = 128 + Math.max(-127, Math.min(127, (at(x, y - 1) - at(x, y + 1)) * 150));
     }
-  });
+  };
+  let next = 0;
+  const step = () => {
+    make(LAYERS[next], next);
+    if (++next < LAYERS.length) return setTimeout(step, 30);
   const t = new THREE.DataArrayTexture(data, PX, PX, LAYERS.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  return t;
+    done(t);
+  };
+  setTimeout(step, 500);
 }
 
-let texture = null;
+let texture = null, building = false;
+const waiting = [];
 export const black = { value: 0 }; // passagem de brilho: apaga também o reflexo
 
+// chama `ready` quando as texturas estiverem prontas
+export function prepare(ready) {
+  if (texture) return ready();
+  waiting.push(ready);
+  if (building) return;
+  building = true;
+  buildTexture((t) => { texture = t; waiting.splice(0).forEach((f) => f()); });
+}
+export const isReady = () => !!texture;
+
 export function pbrMaterial() {
-  texture ||= buildTexture();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
   m.onBeforeCompile = (s) => {
     s.uniforms.surf = { value: texture }; s.uniforms.black = black;

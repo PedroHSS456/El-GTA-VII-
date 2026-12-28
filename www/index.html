@@ -13,6 +13,13 @@
 <div id="hints" hidden></div>
 <div id="touch" hidden></div>
 <div id="ui" class="hidden"></div>
+<div id="boot" style="position:fixed;left:6vw;right:6vw;bottom:8vh;letter-spacing:.3em;text-transform:uppercase;font-size:16px;white-space:pre-wrap;z-index:9">carregando…</div>
+<script>
+window.onerror = function (msg, src, line) {
+  var b = document.getElementById('boot'); b.hidden = false;
+  b.textContent = 'Erro ao iniciar (mande print desta tela):\n' + msg + '\nlinha ' + line + '\n' + navigator.userAgent;
+};
+</script>
 <script src="game.js"></script>
 </body>
 </html>
