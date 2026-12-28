@@ -231,4 +231,7 @@ class App {
 }
 
 // dois quadros de folga para o "carregando" aparecer antes do trabalho pesado
-requestAnimationFrame(() => requestAnimationFrame(() => (window.app = new App())));
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  // em file:// o navegador esconde o texto do erro; capturando aqui ele aparece
+  try { window.app = new App(); } catch (e) { window.onerror(`${e.message}\n${e.stack || ''}`, '', 0); }
+}));

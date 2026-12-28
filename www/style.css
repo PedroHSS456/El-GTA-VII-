@@ -7,11 +7,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1030; c
 [hidden], .hidden { display: none !important; }
 button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
 button { cursor: pointer; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#view { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
 
 /* menus */
-#ui { position: fixed; inset: 0; }
-#ui:not(.screen-editor)::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,8,16,.88) 0%, rgba(8,8,16,.62) 38%, rgba(8,8,16,0) 72%); }
+#ui { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+#ui:not(.screen-editor)::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(90deg, rgba(8,8,16,.88) 0%, rgba(8,8,16,.62) 38%, rgba(8,8,16,0) 72%); }
 #ui.screen-settings::before, #ui.screen-pause::before { background: linear-gradient(90deg, rgba(8,8,16,.92), rgba(8,8,16,.78) 55%, rgba(8,8,16,.35)) !important; }
 .panel { position: absolute; left: max(7vw, env(safe-area-inset-left)); top: 0; bottom: 0; width: min(560px, 82vw); display: flex; flex-direction: column; justify-content: center; padding: 3vh 0; animation: in .28s ease-out; }
 @keyframes in { from { opacity: 0; transform: translateX(-12px); } }
@@ -57,14 +57,14 @@ i { font-style: normal; display: inline-flex; align-items: center; justify-conte
 @keyframes fade { 75% { opacity: .95; } 100% { opacity: 0; } }
 
 /* botões na tela: vidro */
-#touch { position: fixed; inset: 0; pointer-events: none; }
-.stage { position: absolute; inset: 0; background: rgba(8,8,16,.35); }
+#touch { position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+.stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(8,8,16,.35); }
 .pad { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--c); font-weight: 300; letter-spacing: .06em; pointer-events: auto; touch-action: none;
   background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 45%, rgba(255,255,255,.02) 70%, rgba(255,255,255,.12));
   backdrop-filter: blur(7px) saturate(1.35); -webkit-backdrop-filter: blur(7px) saturate(1.35);
   box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.18), inset 0 0 14px rgba(255,255,255,.07), 0 6px 18px rgba(0,0,0,.22);
   text-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .08s, background-color .12s; }
-.pad::before { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1px solid var(--c); opacity: .34; pointer-events: none; }
+.pad::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; border: 1px solid var(--c); opacity: .34; pointer-events: none; }
 .pad > * { pointer-events: none; }
 .pad.btn.on, .pad.lock { transform: scale(.93); background-color: rgba(255,255,255,.3); }
 .pad.stick { background: radial-gradient(circle, rgba(255,255,255,.02) 40%, rgba(255,255,255,.12) 100%); }
