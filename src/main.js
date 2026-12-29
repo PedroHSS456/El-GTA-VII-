@@ -160,12 +160,12 @@ class App {
     if (!$('touch').hidden) this.input.applyLayout($('touch'));
     const hints = $('hints');
     hints.hidden = !(inGame && dev !== 'touch');
-    if (!inGame) $('prompt').hidden = true;
+    if (!inGame) $('action-hint').hidden = true;
     $('cine').style.visibility = this.ui.open ? 'hidden' : '';
     $('hud').style.visibility = this.ui.open ? 'hidden' : '';
     hints.innerHTML = (dev === 'pad'
-      ? [['Y', 'Interagir'], ['A', 'Pular'], ['R2', 'Correr'], ['B', 'Agachar'], ['L2', 'Aproximar'], ['R3', 'Nivelar'], ['☰', 'Pausa']]
-      : [['E', 'Interagir'], ['Espaço', 'Pular'], ['Shift', 'Correr'], ['C', 'Agachar'], ['Z', 'Aproximar'], ['V', 'Nivelar'], ['Esc', 'Pausa']])
+      ? [['Y', 'Interagir'], ['A', 'Pular / avançar'], ['R2', 'Correr'], ['B', 'Agachar / pular cena'], ['L2', 'Aproximar'], ['R3', 'Câmera'], ['☰', 'Pausa']]
+      : [['E', 'Interagir'], ['Espaço', 'Pular / avançar'], ['Shift', 'Correr'], ['C', 'Agachar'], ['Z', 'Aproximar'], ['V', 'Câmera'], ['Esc', 'Pausa']])
       .map(([k, t]) => `<span><i>${k}</i>${t}</span>`).join('');
     hints.classList.remove('fade'); void hints.offsetWidth; hints.classList.add('fade');
     if (!inGame) $('toast').classList.remove('show');
