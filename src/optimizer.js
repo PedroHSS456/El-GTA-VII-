@@ -8,6 +8,7 @@ export class Optimizer {
     this.frameAverage = 1 / 60;
     this.target = 1 / 40;
     this.base = null;
+    this.particleScale = 1;
     this.lastResize = 0;
   }
 
@@ -19,11 +20,15 @@ export class Optimizer {
       high:   { res: 100, view: 4, shadows: 3, blur: 2, pbr: 2, reflect: 2, bloom: 2, rays: 2, grading: 3, aa: 1, temporal: false, ssao: 'high', lod: 1, impostor: 1, rain: 1200, target: 1 / 50 },
     };
     if (!this.base) {
-      this.base = {};
-      for (const k of ['res','view','shadows','blur','pbr','reflect','bloom','rays','grading','aa','temporal','ssao','lod','impostor']) this.base[k] = s[k];
+      this.base = s.optimizationBase || {};
+      for (const k of ['res','view','shadows','blur','pbr','reflect','bloom','rays','grading','aa','temporal','ssao','lod','impostor']) {
+        if (!(k in this.base)) this.base[k] = s[k];
+      }
+      s.optimizationBase = { ...this.base };
     }
     this.level = ['off','low','medium','high'].includes(level) ? level : 'medium';
     this.scale = 1;
+    this.particleScale = this.level === 'low' ? 0.35 : this.level === 'medium' ? 0.65 : this.level === 'high' ? 1 : 1;
     if (this.level === 'off') {
       Object.assign(s, this.base);
       this.target = 1 / 40;
