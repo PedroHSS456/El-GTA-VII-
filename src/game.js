@@ -23,6 +23,7 @@ export class Game {
     this.step = 0; this.active = false; this.timer = null; this.hold = 0; this.earnBase = 0; this.sold = 0; this.phase = 0; this.mapT = 0; this.say = null;
     this.markers = new Map();
     this.tmp = new THREE.Vector3();
+    this.leo = this.spawnPerson(LOOKS.L); this.leo.visible = false; this.walkPhase = 0;
     const r = rng(777);
     for (let i = 0; i < 18; i++) this.peds.push({ m: this.spawnPerson(randomLook(r)), t: rand(0, 9), speed: rand(1, 1.6), line: null, flee: 0 });
     // músico de rua e rádios: fontes de som posicionadas no mundo
@@ -125,6 +126,7 @@ export class Game {
       this.actors.push({ who, m });
     }
     Object.assign(this.app.player, { x: at.x - 1.6, z: at.z, y: 0.14 });
+    this.leo.visible = false;
     this.cut = { at: { x: cx, z: at.z }, lines, i: -1, done, t: 0, wait: 0 };
     this.app.input.lock(false);
     this.app.audio.setScore(mood);
@@ -143,6 +145,7 @@ export class Game {
   endCut() {
     const c = this.cut; if (!c) return;
     this.cut = null; this.cine(null);
+    this.leo.visible = !!this.app.settings.thirdPerson && !this.car;
     for (const a of this.actors) this.group.remove(a.m);
     this.actors = [];
     const p = this.app.player;
@@ -197,7 +200,7 @@ export class Game {
 
   // ---------- carros ----------
   enterCar(c) {
-    this.car = c; c.v = 0; this.camYaw = 0; this.app.input.crouch = false;
+    this.car = c; this.leo.visible = false; c.v = 0; this.camYaw = 0; this.app.input.crouch = false;
     this.cars = this.cars.filter((o) => o !== c);
     this.app.audio.door(); this.app.audio.engine(true);
   }
@@ -212,7 +215,7 @@ export class Game {
 
   leaveCar(silent) {
     const c = this.car; if (!c) return;
-    this.car = null; this.app.audio.engine(false);
+    this.car = null; this.leo.visible = !!this.app.settings.thirdPerson && !this.cut; this.app.audio.engine(false);
     const p = this.app.player, sx = Math.cos(c.h) * 1.9, sz = -Math.sin(c.h) * 1.9;
     const free = !this.world.near(c.x + sx, c.z + sz).some((b) => b[4] > 0.6 && b[0] < c.x + sx + 0.3 && b[3] > c.x + sx - 0.3 && b[2] < c.z + sz + 0.3 && b[5] > c.z + sz - 0.3);
     Object.assign(p, { x: c.x + (free ? sx : -sx), z: c.z + (free ? sz : -sz), y: 0.14, yaw: c.h + Math.PI, vy: 0 });
@@ -417,7 +420,7 @@ export class Game {
     this.phase += dt;
     if (this.cut) {
       this.cut.t += dt; this.cut.wait += dt;
-      if (input.jumpPressed || input.interactPressed) this.advance();
+      if (input.cutSkipPressed) this.endCut(); else if (input.jumpPressed || input.interactPressed) this.advance();
       for (const a of this.actors) a.m.userData.walk(0, 0);
       return;
     }
@@ -426,6 +429,14 @@ export class Game {
       p.look(input.lookX * this.k, input.lookY * this.k * (app.settings.invertY ? -1 : 1));
       if (input.levelPressed) p.pitch = 0;
       p.update(dt, this.world, input, { jump: () => app.audio.footstep(0.6), land: () => app.audio.footstep(1.2), step: (v) => app.audio.footstep(v) });
+    }
+    this.leo.visible = !!this.app.settings.thirdPerson && !this.car && !this.cut;
+    if (this.leo.visible) {
+      this.leo.position.set(p.x, p.y + 0.14, p.z);
+      this.leo.rotation.y = p.yaw;
+      const moving = Math.min(1, Math.hypot(input.moveX, input.moveY));
+      this.walkPhase += dt * (input.run ? 10 : 6) * moving;
+      this.leo.userData.walk(this.walkPhase, moving);
     }
     const me = { x: p.x, z: p.z };
     this.walkers(dt, me.x, me.z); this.roadTraffic(dt, me.x, me.z); this.cops(dt, me.x, me.z); this.jobTick(dt, me);
@@ -489,8 +500,8 @@ export class Game {
 
   draw(dt, me, text) {
     const o = $('objective'); if (o.textContent !== text) o.textContent = text;
-    const b = $('prompt'); b.hidden = !this.act || this.app.ui.open;
-    if (this.act) { const dev = this.app.input.device; const label = `${dev === 'kbm' ? 'E  ' : dev === 'pad' ? 'Y  ' : ''}${this.act[0]}`; if (b.textContent !== label) b.textContent = label; }
+    const b = $('action-hint'); b.hidden = !this.act || this.app.ui.open;
+    if (this.act) { const dev = this.app.input.device; const label = `${dev === 'kbm' ? 'E  ' : dev === 'pad' ? 'Y  ' : 'Y  '}${this.act[0]}`; if (b.textContent !== label) b.textContent = label; }
     if ((this.mapT -= dt) > 0) return;
     this.mapT = 0.1;
     $('money').textContent = `$${this.save.money}`;
@@ -523,11 +534,11 @@ export class Game {
     g.restore();
   }
 
-  // posiciona a câmera na direção e nas cenas; devolve false quando é a primeira pessoa
+  // Câmera das cenas, dos veículos e do modo terceira pessoa.
   camera(cam, dt) {
     if (this.cut) {
       const c = this.cut, [who] = c.lines[c.i], a = this.actors.find((x) => x.who === who);
-      if (!a) { // narração: plano aéreo girando
+      if (!a) {
         const t = this.phase * 0.12;
         cam.position.set(c.at.x - 12 + Math.sin(t) * 5, 7 + c.i, c.at.z + Math.cos(t) * 14);
         cam.lookAt(c.at.x, 2.5, c.at.z);
@@ -540,12 +551,38 @@ export class Game {
       }
       return true;
     }
-    if (!this.car) return false;
-    const c = this.car, h = c.h + (this.camYaw || 0), back = 7.5 + Math.abs(c.v) * 0.08;
-    let x = c.x - Math.sin(h) * back, z = c.z - Math.cos(h) * back;
-    // não deixa a câmera entrar nas paredes
-    for (let i = 0; i < 5 && this.world.near(x, z).some((b) => b[4] > 2.5 && b[0] < x && b[3] > x && b[2] < z && b[5] > z); i++) { x += (c.x - x) * 0.25; z += (c.z - z) * 0.25; }
-    cam.position.set(x, 3.1, z); cam.lookAt(c.x, 1.3, c.z);
+    if (this.car) {
+      const c = this.car, h = c.h + (this.camYaw || 0), back = 7.5 + Math.abs(c.v) * 0.08;
+      const tx = c.x, tz = c.z, ty = 1.3, dx = -Math.sin(h), dz = -Math.cos(h);
+      let safe = back;
+      for (let i = 1; i <= 16; i++) {
+        const d = back * i / 16, x = tx + dx * d, z = tz + dz * d;
+        const blocked = this.world.near(x, z).some((b) => b[4] > ty && b[1] < 3.4 &&
+          b[0] < x + 0.3 && b[3] > x - 0.3 && b[2] < z + 0.3 && b[5] > z - 0.3);
+        if (blocked) { safe = Math.max(0.65, back * (i - 1) / 16); break; }
+      }
+      cam.position.set(tx + dx * safe, 3.1, tz + dz * safe);
+      cam.lookAt(tx, ty, tz);
+      return true;
+    }
+    if (!this.app.settings.thirdPerson) {
+      this.leo.visible = false;
+      return false;
+    }
+    this.leo.visible = true;
+    const p = this.app.player, tx = p.x, tz = p.z, ty = p.y + 1.25;
+    const back = 5.2, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
+    let safe = back;
+    for (let i = 1; i <= 16; i++) {
+      const d = back * i / 16, x = tx + dx * d, z = tz + dz * d;
+      const blocked = this.world.near(x, z).some((b) => b[4] > p.y + 1.1 && b[1] < p.y + 3.1 &&
+        b[0] < x + 0.28 && b[3] > x - 0.28 && b[2] < z + 0.28 && b[5] > z - 0.28);
+      if (blocked) { safe = Math.max(0.55, back * (i - 1) / 16); break; }
+    }
+    const desired = new THREE.Vector3(tx + dx * safe, p.y + 2.35, tz + dz * safe);
+    const target = new THREE.Vector3(tx, ty, tz);
+    cam.position.lerp(desired, 1 - Math.pow(0.001, dt));
+    cam.lookAt(target);
     return true;
   }
 }
