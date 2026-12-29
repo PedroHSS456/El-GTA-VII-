@@ -110,14 +110,24 @@ export class World {
   terrainMesh(cx, cz) {
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, 24, 24);
     geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position;
+    const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+    const data = this.terrainData, w = data.width, h = data.height;
+    let maxFlow = 0, maxSediment = 0;
+    for (let i = 0; i < data.flow.length; i++) { maxFlow = Math.max(maxFlow, data.flow[i]); maxSediment = Math.max(maxSediment, data.sediment[i]); }
     for (let i = 0; i < pos.count; i++) {
       const wx = cx * SIZE + pos.getX(i) + SIZE / 2;
       const wz = cz * SIZE + pos.getZ(i) + SIZE / 2;
       pos.setY(i, this.terrainHeight(wx, wz));
+      const gx = ((Math.floor(wx * 0.7) % w) + w) % w, gy = ((Math.floor(wz * 0.7) % h) + h) % h;
+      const k = gy * w + gx, wet = maxFlow > 0 ? Math.min(1, data.flow[k] / maxFlow * 3) : 0;
+      const sediment = maxSediment > 0 ? Math.min(1, data.sediment[k] / maxSediment * 2) : 0;
+      colors[i * 3] = 0.51 + sediment * 0.12 - wet * 0.17;
+      colors[i * 3 + 1] = 0.57 + wet * 0.04 - sediment * 0.12;
+      colors[i * 3 + 2] = 0.40 + wet * 0.22 - sediment * 0.08;
     }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals(); geo.computeBoundingSphere();
-    const material = this.terrainMaterial || (this.terrainMaterial = new THREE.MeshLambertMaterial({ color: 0x82906b }));
+    const material = this.terrainMaterial || (this.terrainMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }));
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(cx * SIZE + SIZE / 2, 0, cz * SIZE + SIZE / 2);
     mesh.receiveShadow = true; mesh.frustumCulled = true;
