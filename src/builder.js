@@ -21,22 +21,30 @@ class Buffer {
     for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(nx, ny, nz); this.col.push(k[0], k[1], k[2]); this.layer.push(LAYER_OF.get(color) || 0); }
   }
   quad(a, b, c, d, color) { this.tri(a, b, c, color); this.tri(a, c, d, color); }
-  mesh(material) {
+  // quant: normais e cores em 1 byte (mesh quantization). ao: escurece o pé das paredes (light baking)
+  mesh(material, quant, ao) { const g = this.geometry(quant, ao); return g && new THREE.Mesh(g, material); }
+  geometry(quant, ao) {
     if (!this.pos.length) return null;
-    const g = new THREE.BufferGeometry();
+    const g = new THREE.BufferGeometry(), n = this.pos.length / 3;
+    const col = ao ? this.col.slice() : this.col;
+    if (ao) for (let i = 0; i < n; i++) if (Math.abs(this.nor[i * 3 + 1]) < 0.5) {
+      const k = 0.66 + 0.34 * Math.min(1, Math.max(0, this.pos[i * 3 + 1] / 3));
+      col[i * 3] *= k; col[i * 3 + 1] *= k; col[i * 3 + 2] *= k;
+    }
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('normal', quant ? new THREE.BufferAttribute(Int8Array.from(this.nor, (v) => v * 127), 3, true) : new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', quant ? new THREE.BufferAttribute(Uint8Array.from(col, (v) => Math.min(255, v * 255 + 0.5)), 3, true) : new THREE.Float32BufferAttribute(col, 3));
     if (this.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('layer', new THREE.Float32BufferAttribute(this.layer.length === this.pos.length / 3 ? this.layer : new Array(this.pos.length / 3).fill(0), 1));
-    g.computeBoundingSphere();
-    return new THREE.Mesh(g, material);
+    const layer = this.layer.length === n ? this.layer : new Array(n).fill(0);
+    g.setAttribute('layer', quant ? new THREE.BufferAttribute(Uint8Array.from(layer), 1) : new THREE.Float32BufferAttribute(layer, 1));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    return g;
   }
 }
 
 // Um Builder é um pedaço do mundo. `at()` cria um sub-sistema girado em 90° (dir 0..3).
 export class Builder {
-  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.detail = new Buffer(); this.colliders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.detail = new Buffer(); this.facades = [new Buffer(), new Buffer(), new Buffer(), new Buffer()]; this.items = []; this.colliders = []; this.occluders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
   fine() { const b = Object.create(this); b.solid = this.detail; return b; }
   at(x, z, dir = 0) {
     const b = Object.create(this);
@@ -53,10 +61,29 @@ export class Builder {
     }
   }
   p(x, y, z) { const [wx, wz] = this.map(x, z); return [wx, y, wz]; }
+  // peça repetida (desenhada por instancing)
+  item(type, x, z, s = 1, color = null, rot = 0, y = 0) {
+    const [wx, wz] = this.map(x, z);
+    this.items.push({ type, x: wx, y, z: wz, a: ((this.dir + rot) * Math.PI) / 2, s, color });
+  }
+  // faixa do trim sheet nas quatro paredes de um bloco; u repete a cada 8 m
+  band(x, y, z, w, h, d, strip, color, cell) {
+    const c = [[x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2], [x - w / 2, z - d / 2]];
+    const v0 = 1 - (strip + 1) / 8 + 0.002, v1 = 1 - strip / 8 - 0.002, k = rgb(color), buf = this.facades[cell];
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4], len = i % 2 ? d : w, u = Math.max(1, Math.round(len / 4)) / 2;
+      const p = [this.p(ax, y, az), this.p(bx, y, bz), this.p(bx, y + h, bz), this.p(ax, y + h, az)];
+      const t = [[0, v0], [u, v0], [u, v1], [0, v1]];
+      const dx = p[1][0] - p[0][0], dz = p[1][2] - p[0][2], l = Math.hypot(dx, dz);
+      for (const j of [0, 1, 2, 0, 2, 3]) buf.vert(p[j], [-dz / l, 0, dx / l], k, t[j]);
+    }
+  }
   collide(x, y, z, w, h, d) {
     const [cx, cz] = this.map(x, z);
     const sw = this.dir & 1 ? d : w, sd = this.dir & 1 ? w : d;
-    this.colliders.push([cx - sw / 2, y, cz - sd / 2, cx + sw / 2, y + h, cz + sd / 2]);
+    const box = [cx - sw / 2, y, cz - sd / 2, cx + sw / 2, y + h, cz + sd / 2];
+    this.colliders.push(box);
+    if (h >= 6 && sw >= 6 && sd >= 6) this.occluders.push(box);
   }
   // letreiro em pé, virado para +z; uv = recorte do atlas
   plate(x, y, z, w, h, uv) {

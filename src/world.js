@@ -1,34 +1,101 @@
-// Mundo infinito em blocos de 48 m. Ruas passam nas bordas oeste e norte de cada bloco.
+// Mundo infinito em blocos de 48 m: mar a oeste, praia, orla, centro, subúrbio e pântano.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import * as P from './props.js';
-import { wetInject, lampInject } from './wet.js';
+import * as K from './kit.js';
+import { wetInject, lampInject, waterMaterial } from './wet.js';
 import { pbrMaterial, prepare, isReady } from './pbr.js';
-import { signAtlas, STOP } from './signs.js';
+import { trimMaterial } from './trim.js';
+import { signAtlas, STOP, horizontal } from './signs.js';
 import { hash, hashSeed, noise, rng } from './rng.js';
 
 export const SIZE = 48;
-const ROAD = 8, WALK = 2, LOT0 = ROAD / 2 + WALK;
+const ROAD = 8, WALK = 2.4;
+export const DISTRICT_NAMES = { mar: 'Mar', praia: 'Praia', orla: 'Orla', centro: 'Centro', suburbio: 'Subúrbio', pantano: 'Pântano' };
+const CAP = { palm: 900, tree: 500, mangrove: 500, bush: 800, grass: 2600, lamp: 400, hydrant: 150, bench: 150, dumpster: 120, umbrella: 200, sedan: 140, sport: 100, truck: 80 };
+// até onde cada peça aparece quando o nível de detalhe está ligado
+const REACH = { grass: 34, hydrant: 60, bench: 70, dumpster: 70, bush: 90, umbrella: 110 };
+const IMPOSTOR = { palm: [6.6, 9.6], tree: [4.8, 4.6], mangrove: [4.4, 4] };
 
-export const DISTRICT_NAMES = { centro: 'Centro', bairro: 'Bairro', campo: 'Campo', bosque: 'Bosque' };
+function impostorTexture(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.strokeStyle = '#4a3a30'; g.lineWidth = kind === 'palm' ? 7 : 10; g.beginPath(); g.moveTo(64, 128); g.quadraticCurveTo(68, 80, 74, kind === 'palm' ? 34 : 64); g.stroke();
+  if (kind === 'palm') {
+    g.strokeStyle = '#3f7a50'; g.lineWidth = 8; g.lineCap = 'round';
+    for (const [x, y] of [[8, 46], [20, 14], [62, 4], [112, 8], [124, 46], [34, 62], [108, 64]]) { g.beginPath(); g.moveTo(74, 34); g.quadraticCurveTo((74 + x) / 2, Math.min(34, y) - 16, x, y); g.stroke(); }
+  } else {
+    g.fillStyle = kind === 'tree' ? '#3f7a50' : '#4f6345';
+    for (const [x, y, r] of [[64, 52, 36], [38, 62, 24], [92, 60, 24], [62, 28, 24]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function billboard(map) {
+  const m = new THREE.MeshBasicMaterial({ map, alphaTest: 0.4 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `
+      vec3 base = instanceMatrix[3].xyz; float sc = length(instanceMatrix[0].xyz);
+      vec3 to = cameraPosition - base; vec3 side = normalize(vec3(to.z, 0., -to.x));
+      vec4 mvPosition = viewMatrix * vec4(base + side * position.x * sc + vec3(0., position.y * sc, 0.), 1.);
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+  return m;
+}
+
+function glowDisc() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#666'); gr.addColorStop(1, '#000');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
 
 export class World {
-  constructor(scene, seedText) {
-    this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText);
-    this.chunks = new Map(); this.queue = []; this.radius = 3; this.center = null;
+  constructor(scene, seedText, opts) {
+    this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText); this.opts = { ...opts };
+    this.coast = -1 - (this.seed % 2);
+    this.chunks = new Map(); this.queue = []; this.radius = 3; this.center = null; this.dirty = true; this.tick = 0;
     this.lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.lambert.onBeforeCompile = wetInject;
     this.pbr = null; this.solid = this.lambert;
+    this.plain = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.glow.onBeforeCompile = lampInject;
+    this.facade = trimMaterial();
+    this.water = waterMaterial();
     this.atlas = signAtlas();
     this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
     this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.beams = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    this.spawn = this.findSpawn();
+    this.beams = new THREE.MeshBasicMaterial({ color: 0xffb060, map: glowDisc(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    this.buildPools();
+    this.spawn = { x: (this.coast + 1) * SIZE + 5.2, z: SIZE / 2 };
+    this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.seen = new THREE.Matrix4();
   }
 
-  // qualidade "Baixa" usa o material simples; média e alta usam PBR
+  // object pooling: um InstancedMesh por tipo de peça, com vagas fixas e reaproveitadas
+  buildPools() {
+    this.pools = {}; this.group = new THREE.Group(); this.scene.add(this.group);
+    const pool = (name, geo, mat, cap, shadow) => {
+      const m = new THREE.InstancedMesh(geo, mat, cap);
+      m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = shadow;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m);
+      return (this.pools[name] = m);
+    };
+    for (const [name, cap] of Object.entries(CAP)) {
+      const b = K.buildProto(name), solid = b.solid.geometry(this.opts.quant), glow = b.glow.geometry(this.opts.quant);
+      pool(name, solid, this.plain, cap, name !== 'grass');
+      if (glow) pool(name + '*', glow, this.glow, cap, false);
+      if (name in IMPOSTOR) {
+        const [w, h] = IMPOSTOR[name], quad = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0);
+        pool(name + '~', quad, billboard(impostorTexture(name)), cap, false);
+      }
+    }
+    pool('light', new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), this.beams, CAP.lamp, false);
+    const white = new THREE.Color(1, 1, 1);
+    for (const n of ['sedan', 'sport', 'truck']) for (let i = 0; i < CAP[n]; i++) this.pools[n].setColorAt(i, white);
+  }
+
   setPbr(on) {
     this.wantPbr = on;
     if (on && !isReady()) return prepare(() => !this.dead && this.wantPbr && this.setPbr(true));
@@ -38,225 +105,181 @@ export class World {
     this.solid = next;
   }
 
+  setOptions(o) {
+    if (o.quant !== this.opts.quant || o.bake !== this.opts.bake) { // muda a geometria: reconstrói
+      this.opts = { ...o };
+      for (const [k, c] of this.chunks) this.drop(k, c);
+      this.dropPools(); this.buildPools(); this.center = null;
+    }
+    this.opts = { ...o }; this.dirty = true;
+    for (const c of this.chunks.values()) for (const m of c.group.children) { m.frustumCulled = o.frustum; m.visible = true; }
+  }
+
   district(cx, cz) {
+    if (cx < this.coast) return 'mar';
+    if (cx === this.coast) return 'praia';
+    if (cx === this.coast + 1) return 'orla';
     const urban = noise(this.seed, cx / 5, cz / 5, 1) * 0.75 + noise(this.seed, cx / 2.3, cz / 2.3, 2) * 0.25;
-    if (urban > 0.6) return 'centro';
-    if (urban > 0.43) return 'bairro';
-    return noise(this.seed, cx / 3, cz / 3, 3) > 0.56 ? 'bosque' : 'campo';
+    if (urban > 0.54) return 'centro';
+    if (urban > 0.38) return 'suburbio';
+    return 'pantano';
   }
 
-  // lado 'w' = borda oeste (corre em z), 'n' = borda norte (corre em x). Avenidas a cada 4 blocos ligam tudo.
+  // lado 'w' = borda oeste (corre em z), 'n' = borda norte (corre em x)
   hasRoad(cx, cz, side) {
-    const line = side === 'w' ? cx : cz;
-    if (((line % 4) + 4) % 4 === 0) return true;
-    const a = this.district(cx, cz), b = side === 'w' ? this.district(cx - 1, cz) : this.district(cx, cz - 1);
-    const town = (d) => d === 'centro' || d === 'bairro';
-    if (town(a) || town(b)) return hash(this.seed, cx, cz, side === 'w' ? 10 : 11) % 100 < 82;
-    return false;
-  }
-
-  findSpawn() {
-    // procura o bairro mais próximo da origem, sobre uma avenida
-    for (let ring = 0; ring < 6; ring++)
-      for (let i = -ring; i <= ring; i++)
-        for (let j = -ring; j <= ring; j++)
-          if (this.district(i * 4, j) === 'bairro') return { x: i * 4 * SIZE + 5, z: j * SIZE + SIZE / 2 };
-    return { x: 5, z: SIZE / 2 };
+    if (cx <= this.coast) return false;
+    if (side === 'w') return cx === this.coast + 1 || cx % 4 === 0 || hash(this.seed, cx, cz, 7) % 100 < 45;
+    return cz % 4 === 0 || hash(this.seed, cx, cz, 8) % 100 < 45;
   }
 
   build(cx, cz) {
     const b = new Builder(), r = rng(hash(this.seed, cx, cz, 99));
-    const x0 = cx * SIZE, z0 = cz * SIZE, kind = this.district(cx, cz);
+    const g = new Builder(); // chão, separado dos objetos
+    const x0 = cx * SIZE, z0 = cz * SIZE, kind = this.district(cx, cz), at = b.at(x0, z0), ground = g.at(x0, z0);
+    b.water = new g.solid.constructor();
+    const water = (x, z, w, d, y = 0.012) => {
+      const p = [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]].map(([px, pz]) => at.p(px, y, pz));
+      b.water.quad(p[0], p[1], p[2], p[3], '#3f7d84');
+    };
+    if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
+    else {
+      const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45' }[kind];
+      ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
+    }
     const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
-    const paved = kind === 'centro', local = b.at(x0, z0);
-    const ground = { centro: '#8f8b86', bairro: '#9a9c80', campo: '#87a362', bosque: '#6d8a58' }[kind];
-    local.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, ground);
-
-    if (roadW) this.street(local.at(0, 0, 3), r, kind, roadN);
-    if (roadN) this.streetNorth(local, r, kind, roadW);
-    if (roadW || roadN) local.box(0, 0, 0, ROAD, 0.022, ROAD, '#4a4a53');
-    if (roadW && roadN) for (let i = -3; i <= 3; i++) {
-      local.box(i, 0.03, 5, 0.5, 0.012, 2, '#e9e6dc');
-      local.box(5, 0.03, i, 2, 0.012, 0.5, '#e9e6dc');
+    if (roadW) this.road(at.at(0, 0, 3), ground.at(0, 0, 3), r, kind, roadN);
+    if (roadN) this.road(at, ground, r, kind, roadW);
+    if (roadW || roadN) ground.box(0, 0, 0, ROAD, 0.022, ROAD, '#4a4a53');
+    if (roadW && roadN) {
+      for (let i = -3; i <= 3; i++) { ground.box(i, 0.022, 5.4, 0.5, 0.012, 2.2, '#e6e1d8'); ground.box(5.4, 0.022, i, 2.2, 0.012, 0.5, '#e6e1d8'); }
+      if (kind === 'centro' || kind === 'orla') this.signal(at.at(5.6, -5.6));
     }
+    this[kind]?.(at, r, ground, water);
 
-    if (roadW && roadN && (kind === 'centro' || kind === 'bairro')) {
-      P.signal(local.at(5.4, -5.4));
-      local.decal(9, 0.035, -2, 3.4, 1.4, STOP);
-    }
-    if (kind === 'bairro' && roadN && r.chance(0.25)) P.postbox(local.at(14, 5.3, 2));
-
-    const area = local.at(LOT0 + 1, LOT0 + 1), span = SIZE - LOT0 * 2 - 2; // 34 m úteis
-    if (paved) this.downtown(area, r, span);
-    else if (kind === 'bairro') this.residential(area, r, span);
-    else if (kind === 'campo') this.countryside(area, r, span);
-    else this.woods(area, r, span);
-
-    const group = new THREE.Group();
-    for (const k of ['solid', 'detail', 'glow', 'sign', 'paint', 'beams']) {
-      const m = b[k].mesh(this[k === 'detail' ? 'solid' : k]);
-      if (!m) continue;
-      m.receiveShadow = k === 'solid' || k === 'detail' || k === 'paint'; m.castShadow = k === 'solid';
-      if (k === 'detail') group.userData.detail = m;
-      if (k === 'solid' || k === 'detail') (group.userData.lit ||= []).push(m);
-      group.add(m);
-    }
-    return { group, colliders: b.colliders, kind };
+    const group = new THREE.Group(), o = this.opts;
+    const put = (buf, mat, opt = {}) => {
+      const m = buf.mesh(mat, o.quant, opt.ao && o.bake);
+      if (!m) return null;
+      m.frustumCulled = o.frustum; m.castShadow = !!opt.cast; m.receiveShadow = !!opt.receive; group.add(m);
+      return m;
+    };
+    const lit = [put(g.solid, this.solid, { receive: true }), put(b.solid, this.solid, { cast: true, receive: true, ao: true })].filter(Boolean);
+    const detail = put(b.detail, this.solid, { receive: true });
+    if (detail) lit.push(detail);
+    const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true })).filter(Boolean);
+    put(b.glow, this.glow); put(g.glow, this.glow); put(b.sign, this.sign); put(g.paint, this.paint, { receive: true });
+    const wet = put(b.water, this.water);
+    group.userData = { detail, lit, facades };
+    return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
   }
 
-  // rua vertical (borda oeste). Em coordenadas locais giradas (dir 3): local x -> mundo z, local z -> mundo -x
-  street(s, r, kind, corner) { this.roadStrip(s, r, kind, corner); }
-  streetNorth(local, r, kind, corner) { this.roadStrip(local, r, kind, corner); }
-
-  // faixa de rua correndo no eixo x local, centrada em z = 0, de x = 4 a 44
-  roadStrip(s, r, kind, corner) {
-    const mid = SIZE / 2;
-    s.box(mid, 0, 0, SIZE - ROAD, 0.02, ROAD, '#4a4a53');
-    if (!corner) s.box(0, 0, 0, ROAD, 0.018, ROAD, '#4a4a53');
-    for (let x = 8; x < SIZE - 6; x += 4) s.box(x, 0.02, 0, 2, 0.012, 0.16, '#e8d27a');
-    const town = kind === 'centro' || kind === 'bairro';
-    for (const side of [-1, 1]) {
+  road(s, g, r, kind, corner) {
+    const mid = SIZE / 2, town = kind === 'centro' || kind === 'orla' || kind === 'suburbio';
+    g.box(mid, 0, 0, SIZE - ROAD, 0.02, ROAD, '#4a4a53');
+    if (!corner) g.box(0, 0, 0, ROAD, 0.018, ROAD, '#4a4a53');
+    for (const z of [-0.14, 0.14]) g.box(mid, 0.02, z, SIZE - 13, 0.008, 0.11, '#e8d27a');
+    for (const z of [-3.6, 3.6]) g.box(mid, 0.02, z, SIZE - 13, 0.008, 0.1, '#e6e1d8');
+    if (town) for (const side of [-1, 1]) {
       const z = side * (ROAD / 2 + WALK / 2);
-      if (town) {
-        s.box(mid, 0, z, SIZE - LOT0 * 2 + WALK * 2, 0.16, WALK, '#b4aea4', { solid: true });
-        for (let x = 6; x < SIZE - 4; x += 3) s.box(x, 0.161, z, 0.05, 0.004, WALK, '#98928a');
-      } else {
-        for (let x = 6; x < SIZE - 4; x += 1.4) P.grass(s.at(x, z + r.range(-0.5, 0.5)), r);
-      }
+      g.box(mid, 0, z, SIZE - ROAD - WALK * 2, 0.14, WALK, '#b4aea4', { solid: true });
+      for (let x = 8; x < SIZE - 6; x += 2.4) g.box(x, 0.141, z, 0.05, 0.004, WALK, '#98928a');
     }
-    // postes e fios (só de um lado, como nas ruas japonesas)
-    for (const x of [8, 24, 40]) P.pole(s.at(x, 5.4));
-    for (const [a, c] of [[-8, 8], [8, 24], [24, 40]])
-      for (const [dz, y] of [[-0.7, 7.5], [0.7, 7.5], [0.4, 6.9]]) {
-        s.line(a, y, 5.4 + dz, (a + c) / 2, y - 0.28, 5.4 + dz, '#25242b', 0.02);
-        s.line((a + c) / 2, y - 0.28, 5.4 + dz, c, y, 5.4 + dz, '#25242b', 0.02);
-      }
-    if (town) for (const x of [16, 33]) P.lamp(s.at(x, -5.3));
-    else P.lamp(s.at(24, -5.3));
-    const chance = { centro: 0.5, bairro: 0.3, campo: 0.08, bosque: 0.04 }[kind];
+    for (const x of [14, 34]) { s.item('lamp', x, -5.1); const [wx, wz] = s.map(x, -3.7); s.items.push({ type: 'light', x: wx, y: 0.04, z: wz, a: 0, s: 1 }); }
+    if (kind !== 'pantano') for (const x of [9, 21, 29, 40]) s.item('palm', x + r.range(-1, 1), 5.6, r.range(0.85, 1.25), null, r.int(0, 3));
+    if (r.chance(0.3)) s.item('hydrant', r.range(10, 38), -5.6);
+    const chance = { centro: 0.45, orla: 0.45, suburbio: 0.22, pantano: 0.07 }[kind] || 0;
     for (let x = 11; x < SIZE - 9; x += 7)
-      for (const side of [-1, 1]) if (r.chance(chance)) P.car(s.at(x + r.range(-0.6, 0.6), side * 2.8, side > 0 ? 3 : 1), r);
+      for (const side of [-1, 1]) if (r.chance(chance)) this.car(s, r, x + r.range(-0.6, 0.6), side * 2.4, side > 0 ? 3 : 1);
   }
 
-  downtown(a, r, span) {
-    if (r.chance(0.12)) return this.park(a, r, span);
-    if (r.chance(0.14)) {
-      P.konbini(a.at(span / 2, span - 6), r);
-      for (let x = 5; x < span - 3; x += 3.2) {
-        a.box(x, 0.01, 8, 0.12, 0.012, 5, '#e9e6dc');
-        if (r.chance(0.55)) P.car(a.at(x + 1.6, 8), r);
-      }
-      return;
+  car(s, r, x, z, dir) {
+    const type = r.pick(['sedan', 'sedan', 'sport', 'truck']);
+    s.item(type, x, z, 1, r.pick(K.PAINT), dir);
+    s.collide(x, 0, z, dir % 2 ? 4.4 : 2, 1.2, dir % 2 ? 2 : 4.4);
+  }
+
+  signal(b) {
+    b.cyl(0, 0, 0, 0.14, 0.12, 5.6, '#3b4048', 6, { solid: true });
+    b.line(0, 5.5, 0, -3.6, 5.5, 3.6, '#3b4048', 0.08);
+    b.box(-3.6, 4.5, 3.6, 0.36, 1, 0.3, '#2b2a33');
+    ['#ff3b30', '#5a4a1c', '#2fd6b0'].forEach((c, i) => b.box(-3.6, 5.2 - i * 0.3, 3.77, 0.2, 0.2, 0.04, c, { glow: i === 2 }));
+  }
+
+  praia(a, r, ground, water) {
+    water(4, SIZE / 2, 8, SIZE);
+    ground.box(9, 0, SIZE / 2, 2, 0.008, SIZE, '#d9c08c');
+    a.collide(3, 0, SIZE / 2, 1, 3, SIZE); // não dá para entrar no mar
+    for (let i = 0; i < 9; i++) a.item('umbrella', r.range(13, 34), r.range(2, 46), r.range(0.85, 1.1), null, r.int(0, 3));
+    for (let i = 0; i < 16; i++) a.item('palm', r.range(34, 45), r.range(1, 47), r.range(0.8, 1.35), null, r.int(0, 3));
+    for (let i = 0; i < 40; i++) a.item('grass', r.range(35, 46), r.range(1, 47), r.range(0.8, 1.6));
+    if (r.chance(0.55)) { // torre do salva-vidas
+      const t = a.at(17, r.range(10, 38), 3), c = r.pick(K.PASTEL);
+      for (const x of [-1.2, 1.2]) for (const z of [-1.2, 1.2]) t.box(x, 0, z, 0.2, 1.8, 0.2, '#f6f2ea');
+      t.box(0, 1.8, 0.3, 3.4, 0.2, 4, '#f6f2ea', { solid: true }); t.box(0, 2, -0.2, 2.6, 2, 2.4, c, { solid: true });
+      t.box(0, 4, 0, 3.4, 0.2, 3.4, '#d9534f'); t.box(0, 2.6, 1.02, 1.8, 0.9, 0.05, '#33465a');
     }
-    // quatro prédios, cada um com a frente virada para uma rua; sobra um beco em cruz
-    const half = span / 2;
+  }
+
+  orla(a, r) {
+    // hotéis art déco de frente para o mar
+    for (let i = 0; i < 3; i++) {
+      const lot = a.at(20, 12.5 + i * 13, 3); // frente para oeste
+      K.tower(lot, r, r.range(10, 11.6), r.range(10, 12), r.int(2, 4), 'deco', r.pick(K.PASTEL), i % 4);
+    }
+    for (let z = 8; z < 46; z += 6) { a.item('palm', 8.6, z, r.range(1, 1.3), null, r.int(0, 3)); if (r.chance(0.4)) a.item('bench', 10, z + 3, 1, null, 3); }
+    for (let z = 10; z < 40; z += 14) { const t = a.at(36, z + r.range(-2, 2), r.int(0, 3)); K.tower(t, r, 10, 10, r.int(3, 8), r.pick(['balcony', 'glass']), r.pick(K.GLASSY), 3); }
+  }
+
+  centro(a, r, ground) {
+    if (r.chance(0.12)) return this.park(a, r, ground);
     for (let i = 0; i < 4; i++) {
-      const w = r.range(10, 13), d = r.range(9, 12);
-      const px = i % 2 ? span - w / 2 : w / 2, north = i < 2;
-      P.apartment(a.at(px, north ? d / 2 + 0.6 : span - d / 2 - 0.6, north ? 2 : 0), r, w, d, r.int(2, 6));
+      const col = i % 2, north = i < 2, w = r.range(12, 15), d = r.range(11, 14);
+      const lot = a.at(col ? 37.5 : 16, north ? 16 : 37.5, north ? 2 : 0);
+      const style = r.pick(['glass', 'glass', 'office', 'balcony']);
+      K.tower(lot, r, w, d, r.int(4, 16), style, style === 'glass' ? r.pick(K.GLASSY) : r.pick(K.PASTEL), i);
     }
-    for (let x = 3; x < span - 2; x += r.range(3, 7)) {
-      if (r.chance(0.4)) P.vending(a.at(x, half - 1.4), r);
-      else if (r.chance(0.5)) a.box(x, 0, half + 1.2, 0.8, 0.8, 0.8, '#7d6a55', { solid: true });
-      else P.bush(a.at(x, half + 1), r);
-    }
+    for (let x = 10; x < 44; x += r.range(4, 8)) a.item(r.pick(['dumpster', 'bush', 'palm', 'bench']), x, 26.6 + r.range(-0.8, 0.8));
   }
 
-  residential(a, r, span) {
-    if (r.chance(0.1)) return this.park(a, r, span);
+  suburbio(a, r, ground) {
+    if (r.chance(0.1)) return this.park(a, r, ground);
     for (let i = 0; i < 4; i++) {
       const col = i % 2, north = i < 2;
-      const lot = a.at(col ? span * 0.75 : span * 0.25, north ? span * 0.25 : span * 0.75, north ? 2 : 0);
-      const w = r.range(7, 9.5), d = r.range(6, 7.5);
-      P.house(lot.at(r.range(-1, 1), -1.5), r, w, d);
-      // muro com vão de entrada
-      P.wall(lot.at(-5, 7.6), 6); P.wall(lot.at(5, 7.6), 6);
-      for (const side of [-1, 1]) P.wall(lot.at(side * 8, 1.6, 1), 12);
-      for (let k = r.int(1, 3); k > 0; k--) P.bush(lot.at(r.range(-7, 7), r.range(4, 6.6)), r);
-      if (r.chance(0.45)) P.tree(lot.at(r.pick([-6.4, 6.4]), r.range(-4, 3)), r);
-      if (r.chance(0.3)) P.car(lot.at(5.6, 2.6), r);
-      for (let k = 0; k < 14; k++) P.grass(lot.at(r.range(-7.4, 7.4), r.range(2.6, 7)), r);
+      const lot = a.at(col ? 36 : 17, north ? 17 : 36, north ? 2 : 0);
+      K.house(lot.at(r.range(-1, 0), -1.5), r, r.range(7, 8.5), r.range(6, 7), i);
+      for (const x of [-5.4, 5.4]) { lot.box(x, 0, 8, 6, 0.8, 0.2, '#f6f2ea', { solid: true }); for (let k = -2; k <= 2; k++) lot.item('bush', x + k * 1.2, 7.3, r.range(0.6, 0.9)); }
+      if (r.chance(0.35)) { const p = lot.at(-4.5, -6.5); p.box(0, 0, 0, 4.6, 0.3, 3.2, '#f6f2ea', { solid: true }); p.box(0, 0.3, 0, 4, 0.02, 2.6, '#7fb0bd'); }
+      if (r.chance(0.55)) this.car(lot, r, 6, 3, 0);
+      lot.item(r.pick(['palm', 'palm', 'tree']), r.pick([-7, 7]), r.range(-4, 3), r.range(0.8, 1.2), null, r.int(0, 3));
+      for (let k = 0; k < 16; k++) lot.item('grass', r.range(-7.5, 7.5), r.range(2.6, 6.8), r.range(0.7, 1.2));
     }
-    for (let x = 2; x < span; x += r.range(4, 8)) if (r.chance(0.5)) P.bush(a.at(x, span / 2), r);
   }
 
-  countryside(a, r, span) {
+  pantano(a, r, ground, water) {
+    for (let i = 0; i < 6; i++) water(r.range(10, 38), 8 + i * 6.4, r.range(10, 20), r.range(4, 6), 0.008 + i * 0.001);
+    for (let i = 0; i < 26; i++) a.item(r.pick(['mangrove', 'mangrove', 'tree', 'palm']), r.range(7, 46), r.range(7, 46), r.range(0.8, 1.5), null, r.int(0, 3));
+    for (let i = 0; i < 260; i++) a.item('grass', r.range(6, 47), r.range(6, 47), r.range(1, 2.4));
+    if (r.chance(0.4)) {
+      const s = a.at(r.range(18, 30), r.range(18, 30), r.int(0, 3));
+      K.shack(s, r, 0);
+      this.car(s, r, 5, 2, 0);
+      for (let x = 0; x < 5; x++) s.box(0, 0.3, 3.6 + x * 1.3, 1.6, 0.12, 1.15, '#8a6a4c', { solid: true });
+    }
+    if (r.chance(0.12)) { const s = a.at(24, 40); s.box(0, 0, 0, 0.4, 6, 0.4, '#8a6a4c', { solid: true }); s.box(0, 6, 0, 7, 2.2, 0.2, '#f6f2ea'); s.plate(0, 6.2, 0.13, 6.6, 1.8, horizontal(r.pick([1, 3, 7]))); }
+  }
+
+  park(a, r, ground) {
+    ground.box(25, 0, 25, 36, 0.05, 36, '#83a466');
+    ground.box(25, 0.05, 25, 3.4, 0.02, 36, '#e6e1d8'); ground.box(25, 0.05, 25, 36, 0.02, 3.4, '#e6e1d8');
+    a.cyl(25, 0.05, 25, 4.6, 4.6, 0.4, '#f6f2ea', 16, { solid: true }); a.cyl(25, 0.45, 25, 4, 4, 0.04, '#7fb0bd', 16); a.cyl(25, 0.4, 25, 0.6, 0.2, 2.2, '#f6f2ea', 8);
     for (let i = 0; i < 4; i++) {
-      const plot = a.at((i % 2) * (span / 2) + span / 4, (i < 2 ? 0 : span / 2) + span / 4);
-      const roll = r();
-      if (roll < 0.22) { // vila tomada pelo mato
-        const spot = plot.at(0, 0, r.int(0, 3));
-        P.shack(spot.at(-3, -3), r); P.shack(spot.at(4, 1, 3), r);
-        P.lanternLine(spot.at(-1, 3.5), 9);
-        for (let k = r.int(3, 6); k > 0; k--) P.drum(spot.at(r.range(-7, 7), r.range(-7, 7)), r);
-        P.pipes(spot.at(-1, 6.8), 11);
-        for (let k = 0; k < 12; k++) P.moss(spot, r, r.range(-7, 7), r.range(-7, 7), r.range(0.4, 1.4));
-        for (let k = 0; k < 40; k++) P.grass(spot.at(r.range(-7, 7), r.range(-7, 7)), r);
-        P.fireflies(spot.at(-6, -6), r, 14, 12);
-      } else if (roll < 0.42) { // arrozal
-        plot.box(0, 0, 0, 14.5, 0.03, 14.5, '#7ea3a8');
-        for (const [x, z, w, d] of [[0, -7.4, 15, 0.5], [0, 7.4, 15, 0.5], [-7.4, 0, 0.5, 15], [7.4, 0, 0.5, 15]]) plot.box(x, 0, z, w, 0.28, d, '#8d7355', { solid: true });
-        for (let x = -6; x <= 6; x += 1.5) for (let z = -6; z <= 6; z += 1.1) plot.cyl(x + r.range(-0.2, 0.2), 0, z, 0.12, 0, r.range(0.25, 0.45), '#b5c46a', 3);
-      } else if (roll < 0.62) { // casa de fazenda
-        const dir = r.int(0, 3), farm = plot.at(0, 0, dir);
-        P.house(farm.at(0, -1), r, r.range(8, 10), r.range(6, 7));
-        P.tree(farm.at(6, 4), r); P.grass(farm.at(-3, 5), r);
-        for (let k = 0; k < 6; k++) farm.box(-6 + k * 1.2, 0, 6.5, 0.12, 0.9, 0.12, '#8a6a4c', { solid: true });
-        farm.box(-3, 0.65, 6.5, 6.2, 0.08, 0.06, '#8a6a4c');
-      } else if (roll < 0.74) { // horta
-        for (let z = -5; z <= 5; z += 2) {
-          plot.box(0, 0, z, 12, 0.14, 1, '#7c5c43', { solid: true });
-          for (let x = -5.5; x <= 5.5; x += 1) plot.cyl(x, 0.14, z, 0.3, 0.05, r.range(0.25, 0.5), r.pick(['#5f8f4f', '#7aa857']), 5);
-        }
-      } else { // pasto com flores, pedras e árvores
-        for (let k = 0; k < 70; k++) P.grass(plot.at(r.range(-7, 7), r.range(-7, 7)), r);
-        for (let k = r.int(0, 3); k > 0; k--) P.tree(plot.at(r.range(-6, 6), r.range(-6, 6)), r);
-        if (r.chance(0.3)) plot.cyl(r.range(-5, 5), 0, r.range(-5, 5), 1.1, 0.6, 0.8, '#94918a', 6, { solid: true });
-      }
+      const s = a.at(25, 25, i);
+      s.item('bench', 0, -7.5); s.item('palm', 3, -11, 1.2); s.item('palm', -3, -11, 1);
+      for (let k = 0; k < 3; k++) s.item('tree', r.range(5, 15), r.range(-15, -5), r.range(0.8, 1.2));
+      for (let k = 0; k < 30; k++) s.item('grass', r.range(2.5, 16), r.range(-16, -2.5));
     }
   }
 
-  woods(a, r, span) {
-    if (r.chance(0.22)) { // santuário escondido
-      const mid = span / 2;
-      for (let z = span; z > 14; z -= 1.3) a.box(mid + r.range(-0.3, 0.3), 0, z, 1.6, 0.05, 1, '#a19d93');
-      P.shrine(a.at(mid, 10), r);
-      P.torii(a.at(mid, span - 3)); P.torii(a.at(mid, 23));
-      for (const z of [18, 27]) for (const x of [-3, 3]) P.stoneLantern(a.at(mid + x, z));
-      for (let k = 0; k < 26; k++) {
-        const x = r.pick([r.range(-2, 9), r.range(25, 36)]);
-        P.tree(a.at(x, r.range(-2, 36)), r, r.pick(['pine', 'pine', 'sakura', 'maple']));
-      }
-      return;
-    }
-    const grove = r.chance(0.3);
-    for (let k = 0; k < 22; k++) P.moss(a, r, r.range(-3, 37), r.range(-3, 37), r.range(0.6, 2.4));
-    P.fireflies(a, r, 30, span);
-    if (r.chance(0.35)) P.pipes(a.at(r.range(8, 26), r.range(8, 26), r.int(0, 3)), r.range(8, 14));
-    if (r.chance(0.3)) { const c = a.at(r.range(6, 28), r.range(6, 28), r.int(0, 3)); P.car(c, r); P.vines(c, r, 0, 1.6, 1.0, 1.6); for (let k = 0; k < 14; k++) P.grass(c.at(r.range(-1.6, 1.6), r.range(-2.4, 2.4)), r); }
-    for (let x = 0; x <= span; x += 6) for (let z = 0; z <= span; z += 6) {
-      if (r.chance(0.28)) continue;
-      const spot = a.at(x + r.range(-2, 2), z + r.range(-2, 2));
-      if (grove) P.bamboo(spot, r); else P.tree(spot, r);
-    }
-    for (let k = 0; k < 90; k++) P.grass(a.at(r.range(-3, 37), r.range(-3, 37)), r);
-  }
-
-  park(a, r, span) {
-    const m = span / 2;
-    a.box(m, 0, m, span, 0.05, span, '#83a466');
-    a.box(m, 0.05, m, 3, 0.02, span, '#cfc2a5'); a.box(m, 0.05, m, span, 0.02, 3, '#cfc2a5');
-    a.cyl(m, 0.05, m, 5, 5, 0.25, '#a5a199', 12, { solid: true });
-    a.cyl(m, 0.3, m, 4.4, 4.4, 0.04, '#7fb0bd', 12);
-    for (let i = 0; i < 4; i++) {
-      const s = a.at(m, m, i);
-      P.bench(s.at(0, -7.5)); P.stoneLantern(s.at(2.4, -10));
-      for (let k = 0; k < 4; k++) P.tree(s.at(r.range(4, 15), r.range(-15, -4)), r, r.pick(['sakura', 'sakura', 'green']));
-      for (let k = 0; k < 20; k++) P.grass(s.at(r.range(2.5, 15), r.range(-15, -2.5)), r);
-    }
-  }
-
-  // carrega em volta do jogador, um bloco por quadro (todos de uma vez se `all`)
   update(x, z, all = false) {
     const cx = Math.floor(x / SIZE), cz = Math.floor(z / SIZE), key = `${cx},${cz},${this.radius}`;
     if (key !== this.center) {
@@ -269,6 +292,7 @@ export class World {
         const [i, j] = k.split(',').map(Number);
         if (Math.abs(i - cx) > this.radius + 1 || Math.abs(j - cz) > this.radius + 1) this.drop(k, c);
       }
+      this.dirty = true;
     }
     do {
       const next = this.queue.shift();
@@ -276,22 +300,94 @@ export class World {
       const k = `${next[0]},${next[1]}`;
       if (this.chunks.has(k)) continue;
       const c = this.build(next[0], next[1]);
-      this.chunks.set(k, c); this.scene.add(c.group);
+      this.chunks.set(k, c); this.scene.add(c.group); this.dirty = true;
     } while (all);
   }
 
-  // grama e musgo só perto do jogador
-  // `grass`: até onde desenhar miudezas; `rich`: até onde usar o material PBR (longe não dá para notar)
-  cull(x, z, grass, rich) {
-    for (const c of this.chunks.values()) {
-      const { detail, lit } = c.group.userData;
-      if (detail) { const s = detail.geometry.boundingSphere; detail.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < grass; }
-      if (lit) {
-        const s = lit[0].geometry.boundingSphere, m = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < rich ? this.solid : this.lambert;
-        for (const mesh of lit) mesh.material = m;
-      }
+  // preenche as vagas com o que dá para ver: distância, ângulo de visão e nível de detalhe
+  fill(camera) {
+    camera.updateMatrixWorld();
+    this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const e = this.m.elements, o = this.seen.elements;
+    let moved = this.dirty;
+    for (let i = 0; i < 16 && !moved; i++) moved = Math.abs(e[i] - o[i]) > 0.08;
+    if (!moved) return;
+    this.dirty = false; this.seen.copy(this.m);
+    this.frustum.setFromProjectionMatrix(this.m);
+    const { lod, impostor, frustum, bake } = this.opts, px = camera.position.x, pz = camera.position.z;
+    const count = {}, mat = new THREE.Matrix4(), color = new THREE.Color(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const chunk of this.chunks.values()) for (const it of chunk.items) {
+      if (it.type === 'light' && !bake) continue;
+      const d = Math.hypot(it.x - px, it.z - pz);
+      if (lod && d > (REACH[it.type] ?? Infinity)) continue;
+      if (frustum && d > 30) { this.sphere.center.set(it.x, it.y + 3, it.z); this.sphere.radius = 6; if (!this.frustum.intersectsSphere(this.sphere)) continue; }
+      let name = it.type;
+      const far = d > (lod ? 62 : 110) && impostor && name in IMPOSTOR;
+      if (far) name += '~';
+      const pool = this.pools[name], n = count[name] || 0;
+      if (n >= pool.instanceMatrix.count) continue;
+      mat.compose(pos.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sc.setScalar(it.s));
+      pool.setMatrixAt(n, mat);
+      if (it.color) pool.setColorAt(n, color.set(it.color));
+      const glow = this.pools[name + '*'];
+      if (glow && (!lod || d < 90)) { glow.setMatrixAt(count[name + '*'] || 0, mat); count[name + '*'] = (count[name + '*'] || 0) + 1; }
+      count[name] = n + 1;
+    }
+    for (const [name, pool] of Object.entries(this.pools)) {
+      pool.count = count[name] || 0; pool.instanceMatrix.needsUpdate = true;
+      if (pool.instanceColor) pool.instanceColor.needsUpdate = true;
     }
   }
+
+  // nível de detalhe e occlusion culling
+  cull(camera) {
+    const x = camera.position.x, z = camera.position.z, { lod, occlusion } = this.opts;
+    for (const c of this.chunks.values()) {
+      const { detail, lit } = c.group.userData;
+      let near = true, mid = true;
+      if (lod && lit.length) {
+        const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
+        near = d < 34; mid = d < 70;
+      }
+      if (detail) detail.visible = near;
+      const m = mid ? this.solid : this.lambert;
+      for (const mesh of lit) mesh.material = m;
+    }
+    if (occlusion && this.tick++ % 6 === 0) this.occlude(camera.position);
+  }
+
+  // um prédio esconde um conjunto se todas as retas até os 8 cantos passam por dentro dele
+  occlude(eye) {
+    const near = [];
+    for (const c of this.chunks.values()) for (const b of c.occluders)
+      if (Math.hypot((b[0] + b[3]) / 2 - eye.x, (b[2] + b[5]) / 2 - eye.z) < 70) near.push(b);
+    const hits = (b, x, y, z) => {
+      let t0 = 0, t1 = 1;
+      const from = [eye.x, eye.y, eye.z], to = [x, y, z];
+      for (let i = 0; i < 3; i++) {
+        const d = to[i] - from[i] || 1e-6, a = (b[i] - from[i]) / d, c = (b[i + 3] - from[i]) / d;
+        t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+        if (t0 > t1) return false;
+      }
+      return true;
+    };
+    for (const c of this.chunks.values()) for (const mesh of c.group.userData.facades) {
+      const { min, max } = mesh.geometry.boundingBox;
+      let hidden = false;
+      for (const b of near) {
+        if (b[0] < max.x && b[3] > min.x && b[2] < max.z && b[5] > min.z) continue;
+        let all = true;
+        for (let k = 0; k < 8 && all; k++) all = hits(b, k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z);
+        if (all) { hidden = true; break; }
+      }
+      mesh.visible = !hidden;
+    }
+  }
+
+  // as sombras precisam de tudo visível
+  showAll() { for (const c of this.chunks.values()) for (const m of c.group.userData.facades) m.visible = true; this.tick = 0; }
+
+  get hasWater() { for (const c of this.chunks.values()) if (c.water) return true; return false; }
 
   near(x, z) {
     const out = [], cx = Math.floor(x / SIZE), cz = Math.floor(z / SIZE);
@@ -303,6 +399,16 @@ export class World {
     return out;
   }
 
-  drop(key, c) { this.scene.remove(c.group); c.group.children.forEach((m) => m.geometry.dispose()); this.chunks.delete(key); }
-  dispose() { for (const [k, c] of this.chunks) this.drop(k, c); this.dead = true; this.lambert.dispose(); this.pbr?.dispose(); for (const k of ['glow', 'sign', 'paint', 'beams', 'atlas']) this[k].dispose(); }
+  drop(key, c) { this.scene.remove(c.group); c.group.children.forEach((m) => m.geometry.dispose()); this.chunks.delete(key); this.dirty = true; }
+  dropPools() {
+    for (const p of Object.values(this.pools)) { p.geometry.dispose(); if (p.material.map && p.material !== this.beams) { p.material.map.dispose(); p.material.dispose(); } p.dispose(); }
+    this.scene.remove(this.group);
+  }
+  dispose() {
+    for (const [k, c] of this.chunks) this.drop(k, c);
+    this.dropPools(); this.dead = true; this.beams.map.dispose();
+    this.facade.map.dispose(); this.facade.emissiveMap.dispose();
+    for (const k of ['lambert', 'plain', 'glow', 'sign', 'paint', 'beams', 'atlas', 'facade', 'water']) this[k].dispose();
+    this.pbr?.dispose();
+  }
 }

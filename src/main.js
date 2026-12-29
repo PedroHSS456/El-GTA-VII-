@@ -10,13 +10,6 @@ import { Reflection } from './wet.js';
 import { Post } from './post.js';
 
 const SAVE = 'elgta7';
-// otimização: só muda o custo interno, nunca desliga um efeito que você ligou
-const OPT = [
-  { scale: 1, shadow: 1536, mirror: 0.5, grass: 40, rich: Infinity, rain: 1 },
-  { scale: 0.95, shadow: 1024, mirror: 0.4, grass: 34, rich: 110, rain: 0.8 },
-  { scale: 0.87, shadow: 768, mirror: 0.33, grass: 24, rich: 60, rain: 0.6 },
-  { scale: 0.76, shadow: 512, mirror: 0.25, grass: 14, rich: 28, rain: 0.4 },
-];
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +23,7 @@ class App {
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
     if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: false, blur: false, reflect: false });
+    if (stored.gen !== 2) for (const w of this.data.worlds) delete w.x; // cidade nova: volta ao ponto de partida
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
@@ -40,7 +34,6 @@ class App {
     this.reflection = new Reflection();
     this.player = new Player();
     this.audio = new Audio(this.settings.volumes);
-    this.audio.onSong = (song) => !this.ui?.open && this.toast(song.name, `♪ ${song.jp}`);
     this.input = new Input(this);
     this.ui = new UI(this);
     this.input.buildTouch($('touch'));
@@ -75,21 +68,23 @@ class App {
       const p = this.player;
       Object.assign(this.current, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hour: this.hour, played: Date.now() });
     }
-    try { localStorage.setItem(SAVE, JSON.stringify({ ...this.data, settings: this.settings })); } catch { /* sem espaço */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...this.data, gen: 2, settings: this.settings })); } catch { /* sem espaço */ }
   }
 
   loadWorld(w) {
     this.world?.dispose();
     this.sky.wet = null;
-    this.world = new World(this.scene, w.seed);
+    this.world = new World(this.scene, w.seed, this.optim());
     this.world.radius = this.settings.view;
     this.world.setPbr(this.settings.pbr);
     const p = this.player, at = w.x != null ? w : this.world.spawn;
-    Object.assign(p, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: w.yaw ?? -0.18, pitch: w.pitch ?? 0 });
+    Object.assign(p, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: w.x != null ? w.yaw : 0.45, pitch: w.pitch ?? 0 });
     this.world.update(p.x, p.z, true);
-    this.hour = w.hour ?? 17.2;
+    this.hour = w.hour ?? 17.7;
     this.district = null;
   }
+
+  optim() { const s = this.settings; return { frustum: s.frustum, occlusion: s.occlusion, lod: s.lod, impostor: s.impostor, bake: s.bake, quant: s.quant }; }
 
   create(name, seed) {
     const w = { id: Date.now().toString(36), name: name || `Mundo ${this.data.worlds.length + 1}`, seed: seed || String(Math.floor(Math.random() * 1e9)), played: Date.now() };
@@ -140,12 +135,13 @@ class App {
     if (this.world) this.world.radius = s.view;
     this.audio.applyVolumes();
     this.world?.setPbr(s.pbr);
+    this.world?.setOptions(this.optim());
     $('fps').hidden = !s.showFps;
     this.resize();
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100) * OPT[this.settings.opt].scale);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100));
     this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
@@ -186,7 +182,11 @@ class App {
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
     const cap = this.settings.fps;
-    if (cap && now - this.last < 1000 / cap - 2) return;
+    if (cap) { // trava de FPS: mantém o ritmo mesmo quando a tela não é múltipla do limite
+      const step = 1000 / cap;
+      if (now < (this.due || 0) - 2) return;
+      this.due = Math.max((this.due || now) + step, now);
+    }
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
     const { player: p, input, settings: s } = this;
@@ -211,8 +211,8 @@ class App {
     const fov = s.fov * (this.playing && input.zoomed ? 0.45 : 1);
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 10); this.camera.updateProjectionMatrix(); }
     if (!this.playing) { // menu: a câmera passeia devagar
-      this.camera.position.y = 3.4;
-      this.camera.rotation.set(0.02, p.yaw + Math.sin(now / 16000) * 0.35, 0, 'YXZ');
+      this.camera.position.y = 6.5 + Math.sin(now / 9000) * 1.2;
+      this.camera.rotation.set(0.03, p.yaw + Math.sin(now / 14000) * 0.4, 0, 'YXZ');
     }
 
     this.world.update(p.x, p.z);
@@ -228,21 +228,24 @@ class App {
       this.toast(DISTRICT_NAMES[district], `${h}:${m}`);
     }
 
-    if (!s.rays) this.world.beams.visible = false;
-    const opt = OPT[s.opt];
-    this.sky.dropScale = opt.rain;
-    this.world.cull(p.x, p.z, opt.grass, opt.rich);
-    this.sky.shadows(this.renderer, s.shadows, this.camera, this.world, opt.shadow);
+    this.world.fill(this.camera);
+    this.world.cull(this.camera);
+    const before = this.sky.shadowKey;
+    this.sky.shadows(this.renderer, s.shadows, this.camera, this.world, 1024);
+    if (before !== this.sky.shadowKey) this.world.showAll();
     // motion blur: quanto a câmera girou desde o quadro anterior
     const r = this.camera.rotation, m = this.post.final.uniforms.motion.value, vfov = (this.camera.fov * Math.PI) / 180;
     const dyaw = Math.atan2(Math.sin(r.y - (this.yaw0 ?? r.y)), Math.cos(r.y - (this.yaw0 ?? r.y))), dpitch = r.x - (this.pitch0 ?? r.x);
     this.yaw0 = r.y; this.pitch0 = r.x;
     const clamp = (v) => Math.max(-0.035, Math.min(0.035, v));
     if (s.blur && this.playing && !this.ui.open) m.set(clamp((-dyaw / (vfov * this.camera.aspect)) * 0.7), clamp((-dpitch / vfov) * 0.7)); else m.set(0, 0);
-    if (s.reflect && this.sky.wet > 0.02) {
-      const hide = [this.sky.rainMesh, this.world.beams];
-      for (const c of this.world.chunks.values()) if (c.group.userData.detail) hide.push(c.group.userData.detail);
-      this.reflection.render(this.renderer, this.scene, this.camera, opt.mirror, hide, this.sky.follow);
+    if (s.reflect && (this.sky.wet > 0.02 || this.world.hasWater)) {
+      const hide = [this.sky.rainMesh, this.world.pools.light, this.world.pools.grass];
+      for (const c of this.world.chunks.values()) {
+        if (c.group.userData.detail) hide.push(c.group.userData.detail);
+        for (const m of c.group.children) if (m.material === this.world.water) hide.push(m);
+      }
+      this.reflection.render(this.renderer, this.scene, this.camera, 0.5, hide, this.sky.follow);
     } else this.reflection.off();
     this.post.render(this.scene, this.camera, this.sky, now / 1000, s);
     if (this.booting !== false) {
@@ -256,8 +259,13 @@ class App {
   }
 }
 
-// dois quadros de folga para o "carregando" aparecer antes do trabalho pesado
-requestAnimationFrame(() => requestAnimationFrame(() => {
+// a abertura aparece primeiro; o jogo é montado atrás dela
+const intro = $('intro'), born = performance.now();
+let ready = false;
+const finish = () => { if (ready && !intro.classList.contains('out')) { intro.classList.add('out'); setTimeout(() => intro.remove(), 900); } };
+intro.addEventListener('pointerdown', finish);
+addEventListener('keydown', finish);
+setTimeout(() => {
   // em file:// o navegador esconde o texto do erro; capturando aqui ele aparece
-  try { window.app = new App(); } catch (e) { window.onerror(`${e.message}\n${e.stack || ''}`, '', 0); }
-}));
+  try { window.app = new App(); ready = true; setTimeout(finish, Math.max(0, 7600 - (performance.now() - born))); } catch (e) { intro.remove(); window.onerror(`${e.message}\n${e.stack || ''}`, '', 0); }
+}, 900);

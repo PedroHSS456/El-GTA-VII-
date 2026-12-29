@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { wet } from './wet.js';
-import { env } from './pbr.js';
+import { env } from './env.js';
 import { noise } from './rng.js';
 
 // hora, céu no alto, horizonte, cor do sol, força do sol, força ambiente, brilho das luzes
 const KEYS = [
-  [0, '#0b1030', '#232a52', '#8ea2ff', 0.25, 0.55, 1],
-  [5, '#1b2250', '#5a4a72', '#b0a0e0', 0.3, 0.65, 1],
-  [6.5, '#6f86c0', '#f4b7a0', '#ffc59a', 1.1, 1.0, 0.75],
-  [9, '#79aee0', '#d9e8ea', '#fff1da', 1.9, 1.35, 0.55],
-  [15, '#6fa6dd', '#dbe6e4', '#fff0d0', 1.9, 1.35, 0.55],
-  [17.6, '#6a6fb0', '#ffab7a', '#ffa466', 1.4, 1.05, 0.8],
-  [19, '#2c2f66', '#a8608a', '#c78bd0', 0.55, 0.8, 1],
-  [21, '#0e1438', '#2c3262', '#8ea2ff', 0.28, 0.6, 1],
-  [24, '#0b1030', '#232a52', '#8ea2ff', 0.25, 0.55, 1],
+  [0, '#0a0a2a', '#2b1c52', '#9aa0ff', 0.25, 0.55, 1],
+  [5, '#1c1a50', '#6a3f74', '#b9a0e8', 0.3, 0.65, 1],
+  [6.5, '#5a78c8', '#ffab91', '#ffbe8f', 1.2, 1.0, 0.75],
+  [9, '#4f9de8', '#cfe9ef', '#fff1da', 2.1, 1.35, 0.55],
+  [15, '#3f8fe0', '#d4ecec', '#ffedc8', 2.1, 1.35, 0.55],
+  [17.6, '#5a4fb0', '#ff8a6a', '#ff9a58', 1.7, 1.05, 0.8],
+  [19, '#2a2070', '#e0569c', '#e07ad0', 0.7, 0.85, 1],
+  [21, '#10103c', '#4a2670', '#9aa0ff', 0.3, 0.65, 1],
+  [24, '#0a0a2a', '#2b1c52', '#9aa0ff', 0.25, 0.55, 1],
 ];
 const DROPS = 2200;
 
@@ -72,16 +72,17 @@ export class Sky {
     this.shadowKey = '';
     this.orb = new THREE.Mesh(new THREE.CircleGeometry(14, 20), new THREE.MeshBasicMaterial({ fog: false, depthWrite: false }));
     this.orb.renderOrder = 2;
-    // montanhas no horizonte e o Fuji ao norte
+    // prédios distantes no horizonte
     this.mountains = new THREE.Group();
-    this.farMat = new THREE.MeshBasicMaterial({ fog: false }); this.fujiMat = this.farMat.clone(); this.snowMat = this.farMat.clone();
-    const peak = (mat, ang, r, h, dist, top = 0, y = -6, seg = 24) => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(top, r, h, seg, 1, true), mat);
-      m.position.set(Math.sin(ang) * dist, y + h / 2, -Math.cos(ang) * dist); this.mountains.add(m);
-    };
-    for (let i = 0; i < 26; i++) peak(this.farMat, i * 0.2417, 45 + ((i * 37) % 30), 16 + ((i * 53) % 22), 370, 0, -6, 7);
-    peak(this.fujiMat, -0.12, 150, 84, 355, 20);
-    peak(this.snowMat, -0.12, 51.4, 27, 354.4, 19.8, 51);
+    this.farMat = new THREE.MeshBasicMaterial({ fog: false });
+    const block = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    for (let i = 0; i < 90; i++) {
+      const ang = i * 0.0698 + Math.sin(i * 7) * 0.02, tall = 6 + ((i * 53) % 17) + (i % 23 < 7 ? (i * 31) % 34 : 0);
+      if (ang > 3.9 && ang < 5.5) continue; // lado do mar
+      const m = new THREE.Mesh(block, this.farMat);
+      m.scale.set(8 + ((i * 29) % 11), tall, 8);
+      m.position.set(Math.sin(ang) * 370, -6, -Math.cos(ang) * 370); m.lookAt(0, -6, 0); this.mountains.add(m);
+    }
     const stars = new Float32Array(900);
     for (let i = 0; i < 300; i++) {
       const a = Math.random() * 6.283, y = 0.15 + Math.random() * 0.85, q = Math.sqrt(1 - y * y);
@@ -151,12 +152,10 @@ export class Sky {
     wet.amount.value = this.wet;
     world.glow.color.setScalar(1.05);
     world.sign.color.setScalar(0.6 + lamps * 0.4);
-    world.beams.opacity = lamps * (0.075 + this.rain * 0.04);
+    world.beams.opacity = lamps * (0.16 + this.rain * 0.06);
     world.beams.visible = lamps > 0.02;
     this.golden = Math.max(0, 1 - Math.min(Math.abs(hour - 6.8), Math.abs(hour - 17.4)) / 2);
     this.farMat.color.copy(this.low).lerp(this.top, 0.55).multiplyScalar(0.82);
-    this.fujiMat.color.copy(this.low).lerp(this.top, 0.75).multiplyScalar(0.8);
-    this.snowMat.color.copy(this.low).lerp(this.tmp.set('#ffffff'), 0.55 * (1 - this.night * 0.7));
 
     const day = hour > 6 && hour < 18.5;
     const ang = (((day ? hour - 6 : hour - 18.5 + 24) % 24) / (day ? 12.5 : 11.5)) * Math.PI;

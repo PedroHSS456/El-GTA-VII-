@@ -1,3 +1,4 @@
+import { env } from './env.js';
 // Texturas PBR geradas no aparelho: relevo (normal), rugosidade e variação de cor.
 // O tipo de cada superfície vem da própria cor da peça; a projeção é pela posição no mundo.
 import { wetInject } from './wet.js';
@@ -9,15 +10,15 @@ const list = (s) => s.split(' ');
 // 0 liso, 1 asfalto, 2 concreto, 3 reboco, 4 madeira, 5 telha, 6 terra/mato, 7 metal/chapa, 8 pedra
 const BY_LAYER = {
   1: '#4a4a53 #8f8b86', 2: '#b4aea4 #98928a #b9b3a8 #77716b #aaa59c #6f6a66 #8a8d91 #cfc2a5',
-  3: '#e8dcc4 #c9b79c #b7c4c2 #d8b4a0 #9fa8b5 #e6e1d8 #8d7b6c #a7b59a #cfa38a #efece4',
-  4: '#9a6b47 #6e4b37 #8a6a4c #7d6a55 #6b4a3a #4c3a30 #c4452f #8c3b2e #3a2a25 #5d5a55 #3c2e28', 5: '#3d4a5c #5a3e3a #2f4f4f #6b5b73 #44484f #7a4b3a #34404c',
-  6: '#9a9c80 #87a362 #6d8a58 #83a466 #7c5c43 #8d7355 #5c7f3e #6f8f45 #4d7040',
+  3: '#aee0f2 #ffb9a0 #f6f2ea #cfc3f0 #ffe2b8 #bfe8e0 #f7c6cf #e8dcc4 #c9b79c #b7c4c2 #d8b4a0 #9fa8b5 #e6e1d8 #8d7b6c #a7b59a #cfa38a #efece4',
+  4: '#7a5c46 #9a6b47 #6e4b37 #8a6a4c #7d6a55 #6b4a3a #4c3a30 #c4452f #8c3b2e #3a2a25 #5d5a55 #3c2e28', 5: '#3d4a5c #5a3e3a #2f4f4f #6b5b73 #44484f #7a4b3a #34404c',
+  6: '#5a6b45 #d9c08c #e8d3a2 #9a9c80 #87a362 #6d8a58 #83a466 #7c5c43 #8d7355 #5c7f3e #6f8f45 #4d7040',
   7: '#7d8a80 #8b6f57 #6f7f8a #8a5a3c #6e6a64 #8a4f32 #4f6f73 #9a7a3a #6f7a72 #9aa3a8',
   8: '#a5a199 #98948c #8a867f #94918a #a19d93',
-  9: '#6f9a63 #83ab6c #f2b7c6 #f7cdd6 #d8794f #e39a55 #3f6b55 #5f8a5a #769c5e #4f7a58 #8aa35a #6f9250 #8fb06a #7a9d5c #a5bd75 #b5c46a #5f8f4f #7aa857 #3f6b42 #557f45 #6d9450',
-  10: '#d9534f #f2efe6 #4a7a96 #e5b25d #5c6b73 #88a47c #2f3440 #c98bb9 #3d6fb4 #3f8f6b #2b2a33 #1d1c22 #b9bcc2 #3b4048 #4c4742 #d7d5cf #c8c6c0 #c4332b #a82a24 #8f969c #dfe2e4',
+  9: '#54a060 #3f8a55 #2f6b4a #6f9a63 #83ab6c #f2b7c6 #f7cdd6 #d8794f #e39a55 #3f6b55 #5f8a5a #769c5e #4f7a58 #8aa35a #6f9250 #8fb06a #7a9d5c #a5bd75 #b5c46a #5f8f4f #7aa857 #3f6b42 #557f45 #6d9450',
+  10: '#f4f4f2 #d9534f #f2efe6 #4a7a96 #e5b25d #5c6b73 #88a47c #2f3440 #c98bb9 #3d6fb4 #3f8f6b #2b2a33 #1d1c22 #b9bcc2 #3b4048 #4c4742 #d7d5cf #c8c6c0 #c4332b #a82a24 #8f969c #dfe2e4',
   11: '#33465a #4a4650',
-  12: '#7ea3a8 #7fb0bd',
+  12: '#3f7d84 #7ea3a8 #7fb0bd',
 };
 export const LAYER_OF = new Map();
 for (const [k, v] of Object.entries(BY_LAYER)) for (const c of list(v)) LAYER_OF.set(c, +k);
@@ -72,7 +73,6 @@ function buildTexture(done) {
   setTimeout(step, 500);
 }
 
-export const env = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
 let texture = null, building = false;
 const waiting = [];
 // chama `ready` quando as texturas estiverem prontas

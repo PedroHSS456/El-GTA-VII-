@@ -6,10 +6,10 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
-  view: 3, opt: 2, res: 75, aa: 1, shadows: true, blur: true, pbr: true, reflect: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
+  view: 3, res: 75, frustum: true, occlusion: true, lod: true, impostor: true, bake: true, quant: true, aa: 1, shadows: true, blur: true, pbr: true, reflect: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
   sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
-  volumes: { master: 80, music: 60, rain: 70, steps: 70, ambient: 60, ui: 60 },
+  volumes: { master: 80, rain: 70, steps: 70, ambient: 60, ui: 60 },
 });
 
 export class UI {
@@ -111,10 +111,11 @@ export class UI {
     this.paint();
   }
 
-  title(head, text, jp) { head.append(el('h2', '', text), el('p', 'jp', jp)); }
+  title(head, text, sub) { head.append(el('h2', '', text), el('p', 'sub', sub)); }
 
   main(head) {
-    head.append(el('p', 'jp', '夜の散歩'), el('h1', '', 'EL GTA VII'));
+    const logo = el('img', 'logo'); logo.src = 'img/logo.webp'; logo.alt = 'El GTA VII';
+    head.append(logo);
     const { worlds, last } = this.app.data;
     const w = worlds.find((x) => x.id === last);
     if (w) this.button('Continuar', () => this.app.play(w), w.name);
@@ -124,7 +125,7 @@ export class UI {
   }
 
   newWorld(head) {
-    this.title(head, 'Novo mundo', '新しい町');
+    this.title(head, 'Novo mundo', 'uma cidade nova a cada seed');
     const field = (label, placeholder) => {
       const n = el('label', 'row'), input = el('input');
       Object.assign(input, { type: 'text', placeholder, maxLength: 32, autocomplete: 'off' });
@@ -140,7 +141,7 @@ export class UI {
   }
 
   worlds(head) {
-    this.title(head, 'Meus mundos', '記憶の地図');
+    this.title(head, 'Meus mundos', 'suas cidades salvas');
     const list = [...this.app.data.worlds].sort((a, b) => b.played - a.played);
     for (const w of list) this.button(w.name, () => this.push('world', w.id), `seed ${w.seed}`);
     if (!list.length) this.list.append(el('p', 'empty', 'Nenhum mundo salvo.'));
@@ -160,9 +161,9 @@ export class UI {
   }
 
   settings(head) {
-    this.title(head, 'Configurações', '設定');
+    this.title(head, 'Configurações', 'ajuste do seu jeito');
     const s = this.app.settings;
-    const tabs = ['Imagem', 'Controles', 'Ambiente', 'Som'];
+    const tabs = ['Tela', 'Gráficos', 'Desempenho', 'Controles', 'Ambiente', 'Som'];
     const bar = el('nav', 'tabs');
     tabs.forEach((t, i) => {
       const b = el('button', i === this.tab ? 'on' : '', t);
@@ -171,22 +172,40 @@ export class UI {
     head.append(bar);
     this.choice('Seção', tabs.map((t, i) => [i, t]), () => this.tab, (v) => { this.tab = v; queueMicrotask(() => this.render(false)); }).node.classList.add('tabrow');
     const set = (k) => [() => s[k], (v) => (s[k] = v)];
-    if (this.tab === 0) {
-      this.slider('Distância de visão', 2, 6, 1, ...set('view'), (v) => `${v * 48} m`);
-      this.choice('Otimização', [[0, 'Sem'], [1, 'Baixa'], [2, 'Média'], [3, 'Alta']], ...set('opt'));
-      this.slider('Resolução', 50, 100, 5, ...set('res'), pct);
-      this.choice('Suavizar serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa'));
-      this.toggle('Texturas PBR', 'pbr');
-      this.toggle('Reflexos na água', 'reflect');
-      this.toggle('Sombras suaves', 'shadows');
-      this.toggle('Motion blur', 'blur');
-      this.toggle('Brilho das luzes (bloom)', 'bloom');
-      this.toggle('Luz volumétrica', 'rays');
-      this.toggle('Color grading', 'grading');
-      this.choice('Limite de FPS', [[30, '30'], [60, '60'], [0, 'Sem limite']], ...set('fps'));
+    const help = (item, text) => item.node.querySelector('.label').append(el('small', '', text));
+    const on = (label, key, text) => help(this.toggle(label, key), text);
+    const info = (label, text) => { const n = el('div', 'row info'); const l = el('span', 'label', label); l.append(el('small', '', text)); n.append(l, el('span', 'fixed', 'sempre ligado')); this.list.append(n); };
+    if (tabs[this.tab] === 'Tela') {
+      help(this.slider('Resolução', 50, 100, 5, ...set('res'), pct), 'menor = mais FPS, imagem mais suave');
+      help(this.choice('Travar FPS', [[30, '30'], [40, '40'], [45, '45'], [60, '60'], [0, 'Destravado']], ...set('fps')), 'fixa o ritmo e esquenta menos');
       this.toggle('Mostrar FPS', 'showFps');
+      this.slider('Distância de visão', 2, 6, 1, ...set('view'), (v) => `${v * 48} m`);
       this.slider('Campo de visão', 55, 100, 5, ...set('fov'), (v) => `${v}°`);
-    } else if (this.tab === 1) {
+    } else if (tabs[this.tab] === 'Gráficos') {
+      on('Reflexos', 'reflect', 'poças, mar e asfalto molhado');
+      on('Sombras', 'shadows', 'sombras suaves do sol');
+      on('Brilho das luzes', 'bloom', 'bloom em neon e janelas');
+      on('Cor de cinema', 'grading', 'color grading');
+      this.button(this.more ? 'Ocultar opções avançadas' : 'Opções avançadas', () => { this.more = !this.more; this.render(false); });
+      if (this.more) {
+        on('Texturas PBR', 'pbr', 'relevo e brilho nos materiais');
+        on('Raios de sol', 'rays', 'luz volumétrica');
+        on('Borrão de movimento', 'blur', 'motion blur ao girar a câmera');
+        help(this.choice('Serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa')), 'suaviza as bordas (antialiasing)');
+      }
+    } else if (tabs[this.tab] === 'Desempenho') {
+      on('Frustum culling', 'frustum', 'não desenha o que está fora da tela');
+      on('Occlusion culling', 'occlusion', 'não desenha o que está atrás de prédios');
+      on('Level of detail', 'lod', 'simplifica o que está longe');
+      on('Billboard impostors', 'impostor', 'árvores distantes viram imagens');
+      on('Light baking', 'bake', 'luz dos postes e sombreado já calculados');
+      on('Mesh quantization', 'quant', 'modelos ocupam menos memória');
+      info('Draw call batching', 'peças iguais desenhadas juntas');
+      info('Object pooling', 'as mesmas vagas são reaproveitadas');
+      info('Trim sheets', 'uma textura para todas as fachadas');
+      info('Procedural generation', 'a cidade nasce da seed');
+      info('Tree shaking', 'código sem uso sai na compilação');
+    } else if (tabs[this.tab] === 'Controles') {
       this.slider('Sensibilidade da câmera', 1, 10, 1, ...set('sens'));
       this.toggle('Inverter eixo Y', 'invertY');
       this.toggle('Vibração ao tocar', 'vibration');
@@ -195,7 +214,7 @@ export class UI {
         const d = DEFAULTS(); for (const k of ['sens', 'invertY', 'vibration', 'layout']) s[k] = d[k];
         this.app.applySettings(); this.render(false);
       });
-    } else if (this.tab === 2) {
+    } else if (tabs[this.tab] === 'Ambiente') {
       this.choice('Horário', [['ciclo', 'Ciclo (dia de 3 h)'], ['real', 'Horário real'], ['manha', 'Manhã'], ['tarde', 'Tarde'], ['poente', 'Entardecer'], ['noite', 'Noite']], ...set('time'));
       this.choice('Chuva', [['auto', 'Automática'], ['off', 'Desligada'], ['garoa', 'Garoa'], ['forte', 'Forte']], ...set('rain'));
     } else {
