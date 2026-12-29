@@ -7,7 +7,7 @@ const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
   view: 3, res: 75, frustum: true, occlusion: true, lod: 2, impostor: 2, bake: true, quant: true, aa: 1, shadows: 2, blur: 2, pbr: 2, reflect: 2, bloom: 2, rays: 2, grading: 2, fps: 60, showFps: false, fov: 75,
-  sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
+  sens: 5, invertY: false, vibration: true, thirdPerson: false, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
   volumes: { master: 80, music: 70, rain: 70, steps: 70, ambient: 60, ui: 60 },
 });
@@ -185,6 +185,7 @@ export class UI {
     } else if (tabs[this.tab] === 'Controles') {
       this.slider('Sensibilidade da câmera', 1, 10, 1, ...set('sens'));
       this.toggle('Inverter eixo Y', 'invertY');
+      this.toggle('Câmera em terceira pessoa', 'thirdPerson');
       this.toggle('Vibração ao tocar', 'vibration');
       this.button('Editar botões na tela', () => { this.sel = 'ls'; this.push('editor'); });
       this.button('Restaurar padrão', () => {
