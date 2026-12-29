@@ -2,8 +2,7 @@
 
 ## Feito (ChatGPT, 29/12): criado src/material-system.js independente de pbr.js, com 23 presets, cache de texturas, fallback, materiais Standard/Physical e controles globais de wetness/emissive; inicializado no main.js e atualizado no loop. Os presets ainda não foram atribuídos aos meshes: kit.js, props.js e world.js continuam bloqueados e não foram alterados.
 
-## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
-Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui. O novo particles.js foi liberado pelo dono para esta tarefa.
+## Em andamento (ChatGPT, 29/12): integração completa do sistema de materiais e revisão dos sistemas liberados pelo dono. Autorizado editar kit.js, props.js, world.js, post.js e pbr.js; preservar a arquitetura e evitar sobrescrever alterações alheias.
 
 ## Pendente (pedido em 29/12)
 1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás,
