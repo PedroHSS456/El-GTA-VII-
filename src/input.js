@@ -29,7 +29,7 @@ export class Input {
   constructor(app) {
     this.app = app; this.device = 'ontouchstart' in window ? 'touch' : 'kbm';
     this.keys = new Set(); this.moveX = 0; this.moveY = 0; this.lookX = 0; this.lookY = 0;
-    this.run = false; this.runLock = false; this.zoom = false; this.crouch = false; this.jumpPressed = false; this.levelPressed = false; this.interactPressed = false;
+    this.run = false; this.runLock = false; this.zoom = false; this.crouch = false; this.jumpPressed = false; this.levelPressed = false; this.interactPressed = false; this.cutSkipPressed = false;
     this.touch = { move: [0, 0], look: [0, 0], held: new Set() };
     this.pad = { axes: [0, 0, 0, 0], buttons: 0 }; this.prevPad = 0; this.repeat = 0;
     this.nativePadCount = 0;
@@ -86,7 +86,7 @@ export class Input {
     if (e.repeat) return;
     if (e.code === 'Space') this.jumpPressed = true;
     if (e.code === 'KeyC') this.crouch = !this.crouch;
-    if (e.code === 'KeyV') this.levelPressed = true;
+    if (e.code === 'KeyV') this.app.settings.thirdPerson = !this.app.settings.thirdPerson;
     if (e.code === 'KeyE') this.interactPressed = true;
     if (e.code === 'Escape' || e.code === 'KeyP') this.app.pause();
   }
@@ -95,7 +95,7 @@ export class Input {
     this.vibrate();
     if (id === 'a' || id === 'r1') this.jumpPressed = true;
     if (id === 'b' || id === 'l1') this.crouch = !this.crouch;
-    if (id === 'r3') this.levelPressed = true;
+    if (id === 'r3') this.app.settings.thirdPerson = !this.app.settings.thirdPerson;
     if (id === 'y') this.interactPressed = true;
     if (id === 'l3') this.runLock = !this.runLock;
     document.querySelector('.pad[data-id=l3]')?.classList.toggle('lock', this.runLock);
@@ -202,6 +202,7 @@ export class Input {
       this.lookX = this.lookY = 0; this.jumpPressed = this.interactPressed = false;
       return;
     }
+    if (this.app.game?.cut) { if (hit(1)) this.cutSkipPressed = true; else if (hit(0)) this.interactPressed = true; this.lookX = this.lookY = 0; return; }
     if (hit(0) || hit(5)) this.jumpPressed = true;
     if (hit(1) || hit(4)) this.crouch = !this.crouch;
     if (hit(11)) this.levelPressed = true;
@@ -219,5 +220,5 @@ export class Input {
     this.lookY += (ry * 2.2 + this.touch.look[1] * 1.9) * dt;
   }
 
-  consume() { this.lookX = this.lookY = 0; this.jumpPressed = this.levelPressed = this.interactPressed = false; }
+  consume() { this.lookX = this.lookY = 0; this.jumpPressed = this.levelPressed = this.interactPressed = this.cutSkipPressed = false; }
 }
