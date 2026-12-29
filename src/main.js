@@ -9,6 +9,7 @@ import { hash } from './rng.js';
 import { Reflection } from './wet.js';
 import { Game, newSave } from './game.js';
 import { Post } from './post.js';
+import { ParticlePresets } from './particles.js';
 
 const SAVE = 'elgta7';
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
@@ -33,6 +34,8 @@ class App {
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.2, 900);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
     this.sky = new Sky(this.scene);
+    this.particles = { rain: ParticlePresets.rain(1200, 24) };
+    this.scene.add(this.particles.rain.mesh);
     this.post = new Post(this.renderer);
     this.reflection = new Reflection();
     this.player = new Player();
@@ -224,6 +227,10 @@ class App {
     this.world.update(p.x, p.z);
     const rain = this.rainAmount();
     this.sky.update(dt, this.hour, rain, this.camera, this.world, (s.view + 0.4) * SIZE);
+    // A chuva antiga em linhas fica desligada: o sistema de pontos assume a renderização.
+    this.sky.rainMesh.visible = false;
+    this.particles.rain.setSpawnRate(this.sky.rain > 0.02 ? 1200 * this.sky.rain : 0);
+    this.particles.rain.update(dt, this.camera);
     this.audio.setRain(this.sky.rain); this.audio.night = this.sky.night;
 
     const district = this.world.district(Math.floor(p.x / SIZE), Math.floor(p.z / SIZE));
