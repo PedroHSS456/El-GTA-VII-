@@ -10,6 +10,7 @@ import { Reflection } from './wet.js';
 import { Game, newSave } from './game.js';
 import { Post } from './post.js';
 import { ParticlePresets } from './particles.js';
+import { PBRMaterialSystem } from './material-system.js';
 
 const SAVE = 'elgta7';
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
@@ -30,6 +31,7 @@ class App {
       if (typeof this.settings[k] === 'boolean') this.settings[k] = this.settings[k] ? 2 : 0;
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+    this.matSys = new PBRMaterialSystem(this.renderer, { assetPath: 'assets/materials/' });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.2, 900);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
@@ -227,6 +229,9 @@ class App {
     this.world.update(p.x, p.z);
     const rain = this.rainAmount();
     this.sky.update(dt, this.hour, rain, this.camera, this.world, (s.view + 0.4) * SIZE);
+    this.matSys.setWetness(this.sky.wet || 0);
+    this.matSys.setEmissiveGlobalScale(1);
+    this.matSys.update(dt);
     // A chuva antiga em linhas fica desligada: o sistema de pontos assume a renderização.
     this.sky.rainMesh.visible = false;
     this.particles.rain.setSpawnRate(this.sky.rain > 0.02 ? 1200 * this.sky.rain : 0);
