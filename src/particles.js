@@ -90,15 +90,15 @@ export class ParticleSystem {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this._position, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('colorStart', new THREE.BufferAttribute(this._colorStart, 3));
-    geo.setAttribute('colorEnd', new THREE.BufferAttribute(this._colorEnd, 3));
+    geo.setAttribute('colorStart', new THREE.BufferAttribute(this._colorStart, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('colorEnd', new THREE.BufferAttribute(this._colorEnd, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('particleAge', new THREE.BufferAttribute(this._age, 1).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('particleLife', new THREE.BufferAttribute(this._life, 1));
-    geo.setAttribute('particleSize', new THREE.BufferAttribute(this._size, 1));
-    geo.setAttribute('particleSizeEnd', new THREE.BufferAttribute(this._sizeEnd, 1));
-    geo.setAttribute('particleOpacity', new THREE.BufferAttribute(this._opacity, 1));
-    geo.setAttribute('particleOpacityEnd', new THREE.BufferAttribute(this._opacityEnd, 1));
-    geo.setAttribute('particleAspect', new THREE.BufferAttribute(this._aspect, 1));
+    geo.setAttribute('particleLife', new THREE.BufferAttribute(this._life, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('particleSize', new THREE.BufferAttribute(this._size, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('particleSizeEnd', new THREE.BufferAttribute(this._sizeEnd, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('particleOpacity', new THREE.BufferAttribute(this._opacity, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('particleOpacityEnd', new THREE.BufferAttribute(this._opacityEnd, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('particleAspect', new THREE.BufferAttribute(this._aspect, 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('particleAlive', new THREE.BufferAttribute(this._alive, 1).setUsage(THREE.DynamicDrawUsage));
     geo.setDrawRange(0, this.count);
 
@@ -113,7 +113,8 @@ export class ParticleSystem {
     });
     if (material.uniforms && material.uniforms.pixelRatio) material.uniforms.pixelRatio.value = 1;
     this.mesh = new THREE.Points(geo, material);
-    this.mesh.frustumCulled = opts.frustumCulled === false ? false : true;
+    // Partículas mudam de posição continuamente; bounds estáticos fariam o sistema sumir.
+    this.mesh.frustumCulled = opts.frustumCulled === true;
     this.mesh.renderOrder = opts.renderOrder || 0;
     this.mesh.userData.particleSystem = this;
   }
@@ -202,6 +203,9 @@ export class ParticleSystem {
     }
     const a = this.mesh.geometry.attributes;
     a.position.needsUpdate = true; a.particleAge.needsUpdate = true; a.particleAlive.needsUpdate = true;
+    a.colorStart.needsUpdate = true; a.colorEnd.needsUpdate = true;
+    a.particleLife.needsUpdate = true; a.particleSize.needsUpdate = true; a.particleSizeEnd.needsUpdate = true;
+    a.particleOpacity.needsUpdate = true; a.particleOpacityEnd.needsUpdate = true; a.particleAspect.needsUpdate = true;
     this.aliveCount = alive;
   }
 
