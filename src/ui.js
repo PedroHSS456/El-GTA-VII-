@@ -114,7 +114,7 @@ export class UI {
   title(head, text, sub) { head.append(el('h2', '', text), el('p', 'sub', sub)); }
 
   main(head) {
-    const logo = el('img', 'logo'); logo.src = 'img/logo.webp'; logo.alt = 'El GTA VII';
+    const logo = el('img', 'logo'); logo.src = 'img/wordmark.webp'; logo.alt = 'El GTA VII';
     head.append(logo);
     const { worlds, last } = this.app.data;
     const w = worlds.find((x) => x.id === last);

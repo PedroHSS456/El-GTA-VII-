@@ -15,7 +15,7 @@ button { cursor: pointer; }
 #ui.screen-settings::before, #ui.screen-pause::before { background: linear-gradient(90deg, rgba(10,6,24,.95), rgba(18,8,40,.86) 60%, rgba(40,10,60,.45)) !important; }
 .panel { position: absolute; left: max(5vw, env(safe-area-inset-left)); top: 0; bottom: 0; width: min(600px, 84vw); display: flex; flex-direction: column; justify-content: center; padding: 3vh 0; animation: in .4s cubic-bezier(.2,.8,.2,1); }
 @keyframes in { from { opacity: 0; transform: translateX(-28px); } }
-.logo { width: clamp(96px, 34vmin, 260px); display: block; margin-bottom: 3vh; filter: drop-shadow(0 10px 30px rgba(0,0,0,.6)); }
+.logo { width: clamp(190px, 72vmin, 460px); max-width: 100%; display: block; margin: 0 0 4vh 6px; filter: drop-shadow(0 6px 22px rgba(0,0,0,.55)) drop-shadow(0 0 30px rgba(255,62,139,.3)); }
 h2 { font-weight: 600; font-style: italic; font-size: clamp(28px, 10vmin, 62px); letter-spacing: .04em; text-transform: uppercase; line-height: .95; }
 .sub { letter-spacing: .3em; text-transform: uppercase; font-size: clamp(10px, 2.8vmin, 15px); color: var(--warm); margin: .5em 0; }
 header { flex: none; margin-bottom: 1.5vh; }
@@ -56,7 +56,7 @@ i { font-style: normal; display: inline-flex; align-items: center; justify-conte
 .studio { animation: studio 3.2s ease forwards; }
 .studio img { animation: rise 3.2s cubic-bezier(.15,.7,.2,1) both; }
 .title { animation: show .8s 3.1s forwards; }
-.title img { width: 68vmin; animation: slam 4.2s 3.1s cubic-bezier(.1,.85,.2,1) both; filter: drop-shadow(0 0 40px rgba(255,62,139,.45)); }
+.title img { width: 118vmin; max-width: 84vw; animation: slam 4.2s 3.1s cubic-bezier(.1,.85,.2,1) both; filter: drop-shadow(0 0 40px rgba(255,62,139,.45)); }
 .sun { position: absolute; left: 50%; top: 50%; width: 180vmax; height: 180vmax; margin: -90vmax; border-radius: 50%; opacity: 0; animation: dawn 4.5s 2.8s ease forwards;
   background: radial-gradient(circle, rgba(255,160,80,.55) 0, rgba(255,62,139,.38) 14%, rgba(90,30,140,.3) 30%, transparent 52%); }
 .bar { width: 44vmin; height: 3px; margin-top: 4vh; background: rgba(255,255,255,.14); overflow: hidden; }
