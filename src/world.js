@@ -115,7 +115,7 @@ export class World {
       const preset = system.constructor.Presets[presetName];
       if (!preset) return;
       const cfg = preset(0xffffff);
-      cfg.name = 'world_' + presetName;
+      cfg.name = 'world_' + kind;
       cfg.color = 0xffffff;
       cfg.vertexColors = true;
       if (presetName === 'foliage') cfg.side = THREE.DoubleSide;
