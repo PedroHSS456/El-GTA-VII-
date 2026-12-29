@@ -433,7 +433,7 @@ export class Game {
     this.leo.visible = !!this.app.settings.thirdPerson && !this.car && !this.cut;
     if (this.leo.visible) {
       this.leo.position.set(p.x, p.y + 0.14, p.z);
-      this.leo.rotation.y = p.yaw;
+      this.leo.rotation.y = p.yaw + Math.PI;
       const moving = Math.min(1, Math.hypot(input.moveX, input.moveY));
       this.walkPhase += dt * (input.run ? 10 : 6) * moving;
       this.leo.userData.walk(this.walkPhase, moving);
