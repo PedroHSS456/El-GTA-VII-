@@ -287,3 +287,7 @@ export function shack(b, r, cell) {
   n.cyl(-0.85, 0.76, d / 2 + 0.35, 0.15, 0.2, 0.32, '#9aa3a8', 12);
   for (let i = 0; i < 4; i++) n.box(0, 0.45 - i * 0.14, d / 2 + 1.35 + i * 0.22, 1.1, 0.1, 0.24, '#8a6a4c');
 }
+
+
+// Materiais usados pelos pools de veículos (as cores individuais vêm do instanceColor).
+export const VEHICLE_MATERIAL_PRESETS = Object.freeze({ sedan: 'carPaint', sport: 'carPearl', truck: 'carPaint' });
