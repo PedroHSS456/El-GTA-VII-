@@ -164,23 +164,21 @@ export class HydraulicErosion {
   }
   _workerRun(p,iterations){
     return new Promise((resolve,reject)=>{
-      const source='('+workerTask.toString()+')('+JSON.stringify({w:this.width,h:this.height,p,iterations,seed:this.seed})+')';
-      const blob=new Blob([source.replace('JSON_DATA', 'null')],{type:'text/javascript'});
-      const url=URL.createObjectURL(blob),worker=this._worker=new Worker(url);
-      // Transfer buffers in a second message so the worker owns them.
+      const source = 'const rng32 = (' + rng32.toString() + '); const workerTask = (' + workerTask.toString() + '); self.onmessage = (e) => workerTask(e.data);';
+      const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+      const worker=this._worker=new Worker(url);
       worker.onmessage=e=>{
-        if(e.data.type==='progress')this.onProgress(e.data.value);
         if(e.data.type==='done'){
           this.heightmap=e.data.map;this.sediment=e.data.sediment;this.flow=e.data.flow;
           this.erosion=e.data.erosion;this.deposition=e.data.deposition;
-          worker.terminate();URL.revokeObjectURL(url);this._worker=null;this._thermal(p);resolve(this._results());
+          worker.terminate();URL.revokeObjectURL(url);this._worker=null;
+          this.onProgress(1);this._thermal(p);resolve(this._results());
         }
-        if(e.data.type==='error'){worker.terminate();URL.revokeObjectURL(url);this._worker=null;reject(new Error(e.data.error));}
       };
       worker.onerror=e=>{worker.terminate();URL.revokeObjectURL(url);this._worker=null;reject(e.error||new Error(e.message));};
-      worker.postMessage({type:'init',map:this.heightmap,sediment:this.sediment,flow:this.flow,erosion:this.erosion,deposition:this.deposition},[
-        this.heightmap.buffer,this.sediment.buffer,this.flow.buffer,this.erosion.buffer,this.deposition.buffer
-      ]);
+      worker.postMessage({w:this.width,h:this.height,map:this.heightmap,sediment:this.sediment,flow:this.flow,
+        erosion:this.erosion,deposition:this.deposition,p,iterations,seed:this.seed},
+        [this.heightmap.buffer,this.sediment.buffer,this.flow.buffer,this.erosion.buffer,this.deposition.buffer]);
     });
   }
   _results(){
