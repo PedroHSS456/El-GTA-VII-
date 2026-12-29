@@ -243,13 +243,13 @@ export class World {
       const p = [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]].map(([px, pz]) => at.p(px, y, pz));
       b.water.quad(p[0], p[1], p[2], p[3], '#3f7d84');
     };
+    const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
     if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
     else {
       const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45', porto: '#8f8b86', latino: '#b4aea4', comercio: '#8f8b86', mansoes: '#83a466', industrial: '#8a8d91', parque: '#87a362' }[kind];
       const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind) && !roadW && !roadN;
       if (!natural || !this.terrainData) ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
     }
-    const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
     if (roadW) this.road(at.at(0, 0, 3), ground.at(0, 0, 3), r, kind, roadN);
     if (roadN) this.road(at, ground, r, kind, roadW);
     if (roadW || roadN) ground.box(0, 0, 0, ROAD, 0.022, ROAD, '#4a4a53');
