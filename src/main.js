@@ -83,6 +83,7 @@ class App {
   // mapa fixo: a cidade é sempre Porto Palma
   loadWorld() {
     this.world = new World(this.scene, 'porto-palma', this.optim());
+    this.world.setMaterialSystem(this.matSys);
     this.world.radius = this.settings.view;
     this.world.setPbr(this.settings.pbr > 0);
     const pos = this.data.save?.pos, at = pos || this.world.spawn;
