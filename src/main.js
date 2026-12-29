@@ -152,7 +152,7 @@ class App {
 
   resize() {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100));
-    this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);
+    this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);\n    this.post.setSSAOQuality(this.settings.ssao || 'medium');\n    this.post.setSSAOIntensity(this.settings.ssaoIntensity ?? 1.0);\n    this.post.setSSAORadius(this.settings.ssaoRadius ?? 3);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
