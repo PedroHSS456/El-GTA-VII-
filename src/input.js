@@ -84,6 +84,7 @@ export class Input {
     }
     this.keys.add(e.code);
     if (e.repeat) return;
+    if (this.app.game?.cut && e.code === 'KeyB') this.cutSkipPressed = true;
     if (e.code === 'Space') this.jumpPressed = true;
     if (e.code === 'KeyC') this.crouch = !this.crouch;
     if (e.code === 'KeyV') this.app.settings.thirdPerson = !this.app.settings.thirdPerson;
