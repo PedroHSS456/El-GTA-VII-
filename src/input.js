@@ -93,8 +93,11 @@ export class Input {
 
   press(id) {
     this.vibrate();
-    if (id === 'a' || id === 'r1') this.jumpPressed = true;
-    if (id === 'b' || id === 'l1') this.crouch = !this.crouch;
+    if (this.app.game?.cut) { if (id === 'a' || id === 'y') this.interactPressed = true; if (id === 'b') this.cutSkipPressed = true; }
+    else {
+      if (id === 'a' || id === 'r1') this.jumpPressed = true;
+      if (id === 'b' || id === 'l1') this.crouch = !this.crouch;
+    }
     if (id === 'r3') this.app.settings.thirdPerson = !this.app.settings.thirdPerson;
     if (id === 'y') this.interactPressed = true;
     if (id === 'l3') this.runLock = !this.runLock;
