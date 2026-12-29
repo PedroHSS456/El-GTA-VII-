@@ -148,7 +148,9 @@ export class Post {
     const r = this.renderer;
     r.setRenderTarget(this.main); r.render(scene, camera);
     let sceneTexture = this.main.texture;
-    const aoTexture = this.ssao.render(this.main.depthTexture, camera);\n    this.final.uniforms.aoMap.value = aoTexture || this.main.texture;\n    this.final.uniforms.aoStrength.value = aoTexture ? (fx.ssao === 'off' ? 0 : 0.72) : 0;
+    const aoTexture = this.ssao.render(this.main.depthTexture, camera);
+    this.final.uniforms.aoMap.value = aoTexture || this.main.texture;
+    this.final.uniforms.aoStrength.value = aoTexture ? 0.72 : 0;
     if (fx.temporal) {
       camera.updateMatrixWorld(true);
       this.currentViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
