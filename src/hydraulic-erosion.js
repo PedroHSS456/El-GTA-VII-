@@ -42,7 +42,7 @@ function erodeBatch(w,h,map,sediment,flow,erosion,deposition,p,start,count,seed)
       const capacity=Math.max(p.minSlope,slope*speed*water*p.sedimentCapacity);
       if(carried>capacity||delta>0){
         const amount=Math.max(0,delta>0?Math.min(delta,carried):(carried-capacity)*p.depositRate);
-        map[i]+=amount;carried-=amount;deposition[i]+=amount;
+        map[i]+=amount;carried-=amount;deposition[i]+=amount;sediment[i]=Math.max(0,sediment[i]-amount);
       }else{
         const amount=Math.min((capacity-carried)*p.dissolveRate,Math.max(0,map[i]));
         if(amount>0){
@@ -52,7 +52,7 @@ function erodeBatch(w,h,map,sediment,flow,erosion,deposition,p,start,count,seed)
           for(let oy=-radius;oy<=radius;oy++)for(let ox=-radius;ox<=radius;ox++){
             if(ox*ox+oy*oy>radius*radius)continue;
             const pi=(iy+oy)*w+ix+ox,take=Math.min(each,Math.max(0,map[pi]));
-            map[pi]-=take;erosion[pi]+=take;carried+=take;
+            map[pi]-=take;erosion[pi]+=take;sediment[pi]+=take;carried+=take;
           }
         }
       }
@@ -81,8 +81,8 @@ function workerTask(data) {
       const j=(ny|0)*w+(nx|0),ax=nx-(nx|0),ay=ny-(ny|0);
       const next=map[j]*(1-ax)*(1-ay)+map[j+1]*ax*(1-ay)+map[j+w]*(1-ax)*ay+map[j+w+1]*ax*ay;
       const delta=next-old,cap=Math.max(p.minSlope,Math.max(p.minSlope,-delta)*spd*water*p.sedimentCapacity);
-      if(carry>cap||delta>0){const dep=Math.max(0,delta>0?Math.min(delta,carry):(carry-cap)*p.depositRate);map[i]+=dep;carry-=dep;deposition[i]+=dep;}
-      else{const take=Math.min((cap-carry)*p.dissolveRate,Math.max(0,map[i]));map[i]-=take;carry+=take;erosion[i]+=take;}
+      if(carry>cap||delta>0){const dep=Math.max(0,delta>0?Math.min(delta,carry):(carry-cap)*p.depositRate);map[i]+=dep;carry-=dep;deposition[i]+=dep;sediment[i]=Math.max(0,sediment[i]-dep);}
+      else{const take=Math.min((cap-carry)*p.dissolveRate,Math.max(0,map[i]));map[i]-=take;carry+=take;erosion[i]+=take;sediment[i]+=take;}
       spd=Math.sqrt(Math.max(.01,spd*spd-delta*p.gravity));water*=1-p.evaporationRate;flow[i]+=spd*water;x=nx;y=ny;if(water<.01)break;
     }
     if(carry>0){const i=(Math.max(0,Math.min(h-1,y|0)))*w+Math.max(0,Math.min(w-1,x|0));map[i]+=carry;deposition[i]+=carry;}
