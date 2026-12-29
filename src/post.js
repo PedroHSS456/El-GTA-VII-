@@ -27,16 +27,16 @@ export class Post {
         gl_FragColor = vec4(c * smoothstep(limit, limit + .8, m), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
 
     // marcha em direção ao sol somando só o céu visível (o que não tem geometria na frente)
-    this.shaft = pass(`uniform sampler2D depth; uniform vec2 sun; uniform float aspect;
-      void main(){ vec2 d = (sun - vUv) / 16.; vec2 p = vUv + d * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); float sum = 0., w = 1.;
-        for (int i = 0; i < 16; i++) { p += d;
+    this.shaft = pass(`uniform sampler2D depth; uniform vec2 sun; uniform float aspect; uniform int steps;
+      void main(){ vec2 d = (sun - vUv) / float(steps); vec2 p = vUv + d * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); float sum = 0., w = 1., fade = pow(.91, 16. / float(steps));
+        for (int i = 0; i < 24; i++) { if (i >= steps) break; p += d;
           float sky = step(0.99999, texture2D(depth, p).r);
           vec2 q = (p - sun) * vec2(aspect, 1.);
-          sum += sky * w * exp(-dot(q, q) * 14.); w *= .91; }
-        gl_FragColor = vec4(vec3(sum / 8.), 1.); }`, { depth: { value: this.main.depthTexture }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 } });
+          sum += sky * w * exp(-dot(q, q) * 14.); w *= fade; }
+        gl_FragColor = vec4(vec3(sum / (float(steps) * .5)), 1.); }`, { depth: { value: this.main.depthTexture }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 }, steps: { value: 16 } });
 
     this.final = pass(`uniform sampler2D map, bloomA, bloomB, rays; uniform vec3 sunColor, shadowTint, lightTint; uniform vec2 px, motion; uniform float fxaa;
-      uniform float bloom, shaft, sat, time, grade;
+      uniform float bloom, shaft, sat, time, grade, wide; uniform int taps;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
       float luma(vec3 c){ return dot(c / (1. + c), vec3(.299, .587, .114)); }
       void main(){
@@ -52,10 +52,10 @@ export class Post {
           }
         }
         if (dot(motion, motion) > 1e-6) {
-          for (int i = 1; i < 6; i++) c += texture2D(map, vUv + motion * (float(i) / 5. - .5)).rgb;
-          c /= 6.;
+          for (int i = 1; i < 10; i++) { if (i >= taps) break; c += texture2D(map, vUv + motion * (float(i) / float(taps - 1) - .5)).rgb; }
+          c /= float(taps);
         }
-        c += (texture2D(bloomA, vUv).rgb * .75 + texture2D(bloomB, vUv).rgb) * bloom;
+        c += (texture2D(bloomA, vUv).rgb * .75 + texture2D(bloomB, vUv).rgb * wide) * bloom;
         c += (texture2D(rays, vUv + px*3.).r + texture2D(rays, vUv - px*3.).r + texture2D(rays, vUv + px*vec2(3,-3)).r + texture2D(rays, vUv + px*vec2(-3,3)).r) * .25 * sunColor * shaft;
         c = aces(c * 1.12);
         float l = dot(c, vec3(.2126, .7152, .0722));
@@ -68,7 +68,7 @@ export class Post {
         gl_FragColor = vec4(c, 1.); }`, {
       map: { value: this.main.texture }, bloomA: { value: this.a.texture }, bloomB: { value: this.c.texture }, rays: { value: this.rays.texture },
       sunColor: { value: new THREE.Color() }, shadowTint: { value: new THREE.Color() }, lightTint: { value: new THREE.Color() },
-      grade: { value: 1 }, px: { value: new THREE.Vector2() }, motion: { value: new THREE.Vector2() }, fxaa: { value: 0 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 },
+      grade: { value: 1 }, wide: { value: 1 }, taps: { value: 6 }, px: { value: new THREE.Vector2() }, motion: { value: new THREE.Vector2() }, fxaa: { value: 0 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 },
     });
     this.tmp = new THREE.Vector3(); this.size = new THREE.Vector2();
   }
@@ -102,7 +102,8 @@ export class Post {
       this.bright.uniforms.limit.value = 1.15 - sky.lamps * 0.62;
       this.draw(this.bright, this.light);
       this.gauss(this.light, this.b, this.a);
-      this.gauss(this.a, this.d, this.c);
+      if (fx.bloom > 1) this.gauss(this.a, this.d, this.c); // halo largo só no médio e alto
+      if (fx.bloom > 2) this.gauss(this.c, this.d, this.c);
     }
 
     // posição do sol na tela
@@ -116,8 +117,11 @@ export class Post {
     const night = sky.night, warm = sky.golden;
     u.sunColor.value.copy(sky.sun.color);
     u.fxaa.value = fx.aa === 1 ? 1 : 0;
-    u.bloom.value = fx.bloom ? 0.2 + sky.lamps * 0.34 : 0;
-    u.grade.value = fx.grading ? 1 : 0;
+    u.bloom.value = [0, 0.75, 1, 1.2][fx.bloom] * (0.2 + sky.lamps * 0.34);
+    u.wide.value = fx.bloom > 1 ? 1 : 0;
+    u.taps.value = [2, 4, 6, 10][fx.blur];
+    this.shaft.uniforms.steps.value = [8, 8, 16, 24][fx.rays];
+    u.grade.value = [0, 0.6, 1, 1.35][fx.grading];
     u.sat.value = 1.08 + warm * 0.12 - sky.rain * 0.25;
     // sombras azul-petróleo e luzes quentes: o "filme" do jogo
     u.shadowTint.value.setRGB(0.92 - night * 0.08, 0.99, 1.1 + night * 0.08);

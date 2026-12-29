@@ -365,15 +365,15 @@ export class World {
     if (!moved) return;
     this.dirty = false; this.seen.copy(this.m);
     this.frustum.setFromProjectionMatrix(this.m);
-    const { lod, impostor, frustum, bake } = this.opts, px = camera.position.x, pz = camera.position.z;
+    const { lod, impostor, frustum, bake } = this.opts, k = [1, 1.5, 1, 0.65][lod], swap = [1e9, 90, 62, 40][impostor], px = camera.position.x, pz = camera.position.z;
     const count = {}, mat = new THREE.Matrix4(), color = new THREE.Color(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
     for (const chunk of this.chunks.values()) for (const it of chunk.items) {
       if (it.type === 'light' && !bake) continue;
       const d = Math.hypot(it.x - px, it.z - pz);
-      if (lod && d > (REACH[it.type] ?? Infinity)) continue;
+      if (lod && d > (REACH[it.type] ?? Infinity) * k) continue;
       if (frustum && d > 30) { this.sphere.center.set(it.x, it.y + 3, it.z); this.sphere.radius = 6; if (!this.frustum.intersectsSphere(this.sphere)) continue; }
       let name = it.type;
-      const far = d > (lod ? 62 : 110) && impostor && name in IMPOSTOR;
+      const far = d > swap && name in IMPOSTOR;
       if (far) name += '~';
       const pool = this.pools[name], n = count[name] || 0;
       if (n >= pool.instanceMatrix.count) continue;
@@ -381,7 +381,7 @@ export class World {
       pool.setMatrixAt(n, mat);
       if (it.color) pool.setColorAt(n, color.set(it.color));
       const glow = this.pools[name + '*'];
-      if (glow && (!lod || d < 90)) { glow.setMatrixAt(count[name + '*'] || 0, mat); count[name + '*'] = (count[name + '*'] || 0) + 1; }
+      if (glow && (!lod || d < 90 * k)) { glow.setMatrixAt(count[name + '*'] || 0, mat); count[name + '*'] = (count[name + '*'] || 0) + 1; }
       count[name] = n + 1;
     }
     for (const [name, pool] of Object.entries(this.pools)) {
@@ -392,13 +392,14 @@ export class World {
 
   // nível de detalhe e occlusion culling
   cull(camera) {
-    const x = camera.position.x, z = camera.position.z, { lod, occlusion } = this.opts;
+    const x = camera.position.x, z = camera.position.z, { lod, occlusion, pbr } = this.opts, k = [1, 1.5, 1, 0.65][lod], reach = [0, 30, 75, 1e9][pbr];
     for (const c of this.chunks.values()) {
       const { detail, lit } = c.group.userData;
       let near = true, mid = true;
-      if (lod && lit.length) {
+      if (lit.length) {
         const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
-        near = d < 34; mid = d < 70;
+        if (lod) near = d < 34 * k;
+        mid = d < Math.min(reach, lod ? 70 * k : 1e9);
       }
       if (detail) detail.visible = near;
       const m = mid ? this.solid : this.lambert;

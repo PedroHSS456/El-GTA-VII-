@@ -6,7 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
-  view: 3, res: 75, frustum: true, occlusion: true, lod: true, impostor: true, bake: true, quant: true, aa: 1, shadows: true, blur: true, pbr: true, reflect: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
+  view: 3, res: 75, frustum: true, occlusion: true, lod: 2, impostor: 2, bake: true, quant: true, aa: 1, shadows: 2, blur: 2, pbr: 2, reflect: 2, bloom: 2, rays: 2, grading: 2, fps: 60, showFps: false, fov: 75,
   sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
   volumes: { master: 80, music: 70, rain: 70, steps: 70, ambient: 60, ui: 60 },
@@ -76,6 +76,8 @@ export class UI {
   }
 
   toggle(label, key) { return this.choice(label, [[false, 'Não'], [true, 'Sim']], () => this.app.settings[key], (v) => (this.app.settings[key] = v)); }
+
+  level(label, key) { return this.choice(label, [[0, 'Não'], [1, 'Baixo'], [2, 'Médio'], [3, 'Alto']], () => this.app.settings[key], (v) => (this.app.settings[key] = v)); }
 
   slider(label, min, max, inc, get, set, fmt = String) {
     const n = el('div', 'row'), input = el('input'), value = el('span', 'num'), box = el('span', 'picker');
@@ -148,6 +150,7 @@ export class UI {
     const set = (k) => [() => s[k], (v) => (s[k] = v)];
     const help = (item, text) => item.node.querySelector('.label').append(el('small', '', text));
     const on = (label, key, text) => help(this.toggle(label, key), text);
+    const lv = (label, key, text) => help(this.level(label, key), text);
     const info = (label, text) => { const n = el('div', 'row info'); const l = el('span', 'label', label); l.append(el('small', '', text)); n.append(l, el('span', 'fixed', 'sempre ligado')); this.list.append(n); };
     if (tabs[this.tab] === 'Tela') {
       help(this.slider('Resolução', 50, 100, 5, ...set('res'), pct), 'menor = mais FPS, imagem mais suave');
@@ -156,22 +159,22 @@ export class UI {
       this.slider('Distância de visão', 2, 6, 1, ...set('view'), (v) => `${v * 48} m`);
       this.slider('Campo de visão', 55, 100, 5, ...set('fov'), (v) => `${v}°`);
     } else if (tabs[this.tab] === 'Gráficos') {
-      on('Reflexos', 'reflect', 'poças, mar e asfalto molhado');
-      on('Sombras', 'shadows', 'sombras suaves do sol');
-      on('Brilho das luzes', 'bloom', 'bloom em neon e janelas');
-      on('Cor de cinema', 'grading', 'color grading');
+      lv('Reflexos', 'reflect', 'poças, mar e asfalto molhado');
+      lv('Sombras', 'shadows', 'sombras suaves do sol');
+      lv('Brilho das luzes', 'bloom', 'bloom em neon e janelas');
+      lv('Cor de cinema', 'grading', 'color grading');
       this.button(this.more ? 'Ocultar opções avançadas' : 'Opções avançadas', () => { this.more = !this.more; this.render(false); });
       if (this.more) {
-        on('Texturas PBR', 'pbr', 'relevo e brilho nos materiais');
-        on('Raios de sol', 'rays', 'luz volumétrica');
-        on('Borrão de movimento', 'blur', 'motion blur ao girar a câmera');
+        lv('Texturas PBR', 'pbr', 'relevo e brilho nos materiais');
+        lv('Raios de sol', 'rays', 'luz volumétrica');
+        lv('Borrão de movimento', 'blur', 'motion blur ao girar a câmera');
         help(this.choice('Serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa')), 'suaviza as bordas (antialiasing)');
       }
     } else if (tabs[this.tab] === 'Desempenho') {
       on('Frustum culling', 'frustum', 'não desenha o que está fora da tela');
       on('Occlusion culling', 'occlusion', 'não desenha o que está atrás de prédios');
-      on('Level of detail', 'lod', 'simplifica o que está longe');
-      on('Billboard impostors', 'impostor', 'árvores distantes viram imagens');
+      lv('Level of detail', 'lod', 'alto = simplifica mais perto, fica mais leve');
+      lv('Billboard impostors', 'impostor', 'alto = árvores viram imagens mais cedo');
       on('Light baking', 'bake', 'luz dos postes e sombreado já calculados');
       on('Mesh quantization', 'quant', 'modelos ocupam menos memória');
       info('Draw call batching', 'peças iguais desenhadas juntas');

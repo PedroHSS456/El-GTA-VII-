@@ -23,7 +23,10 @@ class App {
     this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
-    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: false, blur: false, reflect: false });
+    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: 0, blur: 0, reflect: 0, pbr: 0, bloom: 0, rays: 0 });
+    // versões antigas guardavam sim/não
+    for (const k of ['reflect', 'shadows', 'blur', 'pbr', 'bloom', 'rays', 'grading', 'lod', 'impostor'])
+      if (typeof this.settings[k] === 'boolean') this.settings[k] = this.settings[k] ? 2 : 0;
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
@@ -76,7 +79,7 @@ class App {
   loadWorld() {
     this.world = new World(this.scene, 'porto-palma', this.optim());
     this.world.radius = this.settings.view;
-    this.world.setPbr(this.settings.pbr);
+    this.world.setPbr(this.settings.pbr > 0);
     const pos = this.data.save?.pos, at = pos || this.world.spawn;
     Object.assign(this.player, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: pos?.yaw ?? 0.45, pitch: 0 });
     this.world.update(this.player.x, this.player.z, true);
@@ -84,7 +87,7 @@ class App {
     this.district = null;
   }
 
-  optim() { const s = this.settings; return { frustum: s.frustum, occlusion: s.occlusion, lod: s.lod, impostor: s.impostor, bake: s.bake, quant: s.quant }; }
+  optim() { const s = this.settings; return { pbr: s.pbr, frustum: s.frustum, occlusion: s.occlusion, lod: s.lod, impostor: s.impostor, bake: s.bake, quant: s.quant }; }
 
   newGame() {
     this.data.save = null;
@@ -135,7 +138,7 @@ class App {
     this.camera.fov = s.fov;
     if (this.world) this.world.radius = s.view;
     this.audio.applyVolumes();
-    this.world?.setPbr(s.pbr);
+    this.world?.setPbr(s.pbr > 0);
     this.world?.setOptions(this.optim());
     $('fps').hidden = !s.showFps;
     this.resize();
@@ -159,6 +162,7 @@ class App {
     hints.hidden = !(inGame && dev !== 'touch');
     if (!inGame) $('prompt').hidden = true;
     $('cine').style.visibility = this.ui.open ? 'hidden' : '';
+    $('hud').style.visibility = this.ui.open ? 'hidden' : '';
     hints.innerHTML = (dev === 'pad'
       ? [['Y', 'Interagir'], ['A', 'Pular'], ['R2', 'Correr'], ['B', 'Agachar'], ['L2', 'Aproximar'], ['R3', 'Nivelar'], ['☰', 'Pausa']]
       : [['E', 'Interagir'], ['Espaço', 'Pular'], ['Shift', 'Correr'], ['C', 'Agachar'], ['Z', 'Aproximar'], ['V', 'Nivelar'], ['Esc', 'Pausa']])
@@ -231,7 +235,7 @@ class App {
     this.world.fill(this.camera);
     this.world.cull(this.camera);
     const before = this.sky.shadowKey;
-    this.sky.shadows(this.renderer, s.shadows, this.camera, this.world, 1024);
+    this.sky.shadows(this.renderer, s.shadows > 0, this.camera, this.world, [512, 512, 1024, 2048][s.shadows]);
     if (before !== this.sky.shadowKey) this.world.showAll();
     // motion blur: quanto a câmera girou desde o quadro anterior
     const r = this.camera.rotation, m = this.post.final.uniforms.motion.value, vfov = (this.camera.fov * Math.PI) / 180;
@@ -245,7 +249,8 @@ class App {
         if (c.group.userData.detail) hide.push(c.group.userData.detail);
         for (const m of c.group.children) if (m.material === this.world.water) hide.push(m);
       }
-      this.reflection.render(this.renderer, this.scene, this.camera, 0.5, hide, this.sky.follow);
+      // no nível baixo o reflexo é atualizado quadro sim, quadro não
+      if (s.reflect > 1 || (this.rf = !this.rf)) this.reflection.render(this.renderer, this.scene, this.camera, [0, 0.25, 0.4, 0.55][s.reflect], hide, this.sky.follow);
     } else this.reflection.off();
     this.post.render(this.scene, this.camera, this.sky, now / 1000, s);
     if (this.booting !== false) {
