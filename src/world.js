@@ -236,7 +236,7 @@ export class World {
     if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
     else {
       const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45', porto: '#8f8b86', latino: '#b4aea4', comercio: '#8f8b86', mansoes: '#83a466', industrial: '#8a8d91', parque: '#87a362' }[kind];
-      const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind);
+      const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind) && !roadW && !roadN;
       if (!natural || !this.terrainData) ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
     }
     const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
@@ -262,7 +262,7 @@ export class World {
     const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true })).filter(Boolean);
     put(b.glow, this.glow); put(g.glow, this.glow); put(b.sign, this.sign); put(g.paint, this.paint, { receive: true });
     const wet = put(b.water, this.water);
-    const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind);
+    const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind) && !roadW && !roadN;
     if (natural && this.terrainData) group.add(this.terrainMesh(cx, cz));
     group.userData = { detail, lit, facades };
     return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
