@@ -156,7 +156,8 @@ class App {
 
   refreshHud() {
     const inGame = this.playing && !this.ui.open, dev = this.input.device;
-    $('touch').hidden = !((inGame || this.ui.open) && dev === 'touch');
+    const touchNav = this.ui.open && this.playing && ['dialog', 'pause'].includes(this.ui.stack.at(-1)?.[0]);
+    $('touch').hidden = !((inGame || touchNav) && dev === 'touch');
     $('touch').classList.toggle('ui-nav', this.ui.open && dev === 'touch');
     if (!$('touch').hidden) this.input.applyLayout($('touch'));
     const hints = $('hints');
