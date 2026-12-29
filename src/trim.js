@@ -1,6 +1,7 @@
 // Trim sheet: uma única textura com faixas de fachada. Os prédios são montados repetindo as faixas.
 import * as THREE from 'three';
 import { wet } from './wet.js';
+import { NOISE_GLSL } from './noise.js';
 import { env } from './env.js';
 import { rng } from './rng.js';
 
@@ -43,17 +44,14 @@ export function trimMaterial() {
   }
   bg.putImageData(out, 0, 0);
   const normal = tex(bumps); normal.colorSpace = THREE.NoColorSpace;
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(color), emissive: 0xffffff, emissiveMap: tex(light), normalMap: normal });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(color), emissive: 0xffffff, emissiveMap: tex(light), normalMap: normal, normalScale: new THREE.Vector2(2.6, 2.6) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { lamps: wet.lamps, skyTop: env.top, skyLow: env.low });
     s.vertexShader = 'varying vec3 tW, tN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntW = position; tN = normal;');
     s.fragmentShader = `uniform float lamps; uniform vec3 skyTop, skyLow; varying vec3 tW, tN;
-      float tHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-      float tNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-        return mix(mix(mix(tHash(i), tHash(i+vec3(1,0,0)), f.x), mix(tHash(i+vec3(0,1,0)), tHash(i+vec3(1,1,0)), f.x), f.y),
-                   mix(mix(tHash(i+vec3(0,0,1)), tHash(i+vec3(1,0,1)), f.x), mix(tHash(i+vec3(0,1,1)), tHash(i+vec3(1,1,1)), f.x), f.y), f.z); }
+      ${NOISE_GLSL}
     ` + s.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .84 + .22 * tNoise(tW * .45) + .1 * tNoise(tW * 3.1); // manchas e granulado')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= gGrime(tW); // manchas e granulado')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= lamps * 1.5;')
       .replace('#include <opaque_fragment>', `
         vec4 tex = texture2D(map, vMapUv); // vidro (azul escuro) reflete o céu
