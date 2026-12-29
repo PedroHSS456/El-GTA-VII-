@@ -193,129 +193,186 @@ export const PROTOS = {
 const CARS = { sedan: (b) => car(b, 'sedan'), sport: (b) => car(b, 'sport'), truck: (b) => car(b, 'truck') };
 export function buildProto(name, near = true) { const b = new Builder(); ((near && (DETAILED[name] || CARS[name])) || PROTOS[name])(b); if (near) finish(b.solid); return b; }
 
-// sacada com laje, grade de balaústres e corrimão
-function balcony(n, x, y, z, w) {
-  n.box(x, y, z + 0.4, w, 0.14, 0.8, '#f6f2ea'); n.box(x, y + 1.02, z + 0.77, w, 0.06, 0.07, DARK);
-  for (let i = 0; i <= w / 0.22; i++) n.box(x - w / 2 + 0.04 + i * 0.22, y + 0.14, z + 0.77, 0.03, 0.9, 0.03, DARK);
-  for (const sx of [-w / 2 + 0.03, w / 2 - 0.03]) n.box(x + sx, y + 1.02, z + 0.4, 0.06, 0.06, 0.8, DARK);
-  n.box(x + w / 2 - 0.3, y + 0.14, z + 0.35, 0.3, 0.26, 0.3, '#b05c42'); n.box(x + w / 2 - 0.3, y + 0.4, z + 0.35, 0.42, 0.3, 0.42, '#3f8a55');
-}
 // ar-condicionado de parede, voltado para +x
 function aircon(n, x, y, z) {
   n.box(x + 0.17, y, z, 0.34, 0.5, 0.8, '#c8c6c0'); n.box(x + 0.35, y + 0.08, z - 0.12, 0.02, 0.34, 0.4, '#5d6167');
   for (let i = 0; i < 5; i++) n.box(x + 0.365, y + 0.09 + i * 0.07, z - 0.12, 0.01, 0.015, 0.4, '#c8c6c0');
   n.box(x + 0.1, y - 0.06, z, 0.2, 0.06, 0.6, '#6e6a64'); n.box(x + 0.03, y - 0.9, z + 0.3, 0.04, 0.9, 0.04, '#6e6a64');
 }
-// vitrine e porta de vidro com moldura
-function entrance(n, z) {
-  for (const x of [-0.72, 0, 0.72]) n.box(x, 0, z + 0.08, 0.07, 2.5, 0.1, '#dfe2e4');
-  n.box(0, 2.45, z + 0.08, 1.5, 0.09, 0.12, '#dfe2e4'); n.box(0, 0.02, z + 0.35, 1.7, 0.08, 0.7, '#b4aea4');
-  for (const x of [-0.1, 0.1]) n.box(x, 0.95, z + 0.16, 0.035, 0.45, 0.05, '#d8c27a');
-  for (const x of [-1.25, 1.25]) { n.box(x, 0, z + 0.45, 0.5, 0.45, 0.5, '#b05c42'); n.cyl(x, 0.45, z + 0.45, 0.2, 0.34, 0.35, '#2f6b4a', 9); n.cyl(x, 0.8, z + 0.45, 0.34, 0.05, 0.45, '#3f8a55', 9); }
+// ---------- prédios modulares: base + andares repetidos + coroamento ----------
+const TRIM = '#f6f2ea', GLASS = '#45627a', STONE = '#8a867f', LIT = ['#ffcf8a', '#ffe2b8', '#aee0f2'];
+const slab = (b, x, y, z, w, h, d, c) => b.box(x, y, z, w, h, d, c, { bottom: true });
+// retângulo vertical voltado para +z
+const pane = (b, x, y, z, w, h, color, glow) => (glow ? b.glow : b.solid).quad(b.p(x - w / 2, y, z), b.p(x + w / 2, y, z), b.p(x + w / 2, y + h, z), b.p(x - w / 2, y + h, z), color);
+const faces = (b, w, d, fn) => [0, 1, 2, 3].forEach((dir) => fn(b.at(0, 0, dir), dir & 1 ? d : w, (dir & 1 ? w : d) / 2, dir));
+
+// térreo: loja recuada atrás de colunas, vitrines com caixilho e toldo listrado
+function shopFront(b, r, w, d, color) {
+  b.box(0, 0, 0, w - 1, 3.8, d - 1, color);
+  const awning = r.pick(PAINT);
+  faces(b, w, d, (f, len, half, dir) => {
+    const cols = Math.max(2, Math.round(len / 3.4)), step = len / cols, z = half - 0.5;
+    for (let i = 0; i <= cols; i++) { const x = -len / 2 + 0.2 + (i / cols) * (len - 0.4); f.box(x, 0, half - 0.2, 0.4, 3.8, 0.4, TRIM); f.box(x, 0, half - 0.2, 0.52, 0.55, 0.52, STONE); f.box(x, 3.45, half - 0.2, 0.54, 0.16, 0.54, TRIM); }
+    for (let i = 0; i < cols; i++) {
+      const x = -len / 2 + (i + 0.5) * step, door = dir === 0 && i === Math.floor(cols / 2);
+      pane(f, x, door ? 0.05 : 0.55, z + 0.02, step - 0.6, door ? 2.95 : 2.45, GLASS);
+      if (!door) f.box(x, 0, z + 0.06, step - 0.5, 0.55, 0.12, STONE);
+      f.box(x, 3.0, z + 0.07, step - 0.45, 0.12, 0.14, DARK);
+      const n = f.fine();
+      for (const dx of door ? [-0.02] : [-(step - 0.6) / 4, (step - 0.6) / 4]) n.box(x + dx, 0.55, z + 0.06, 0.07, 2.45, 0.08, DARK);
+      if (door) for (const dx of [-0.16, 0.16]) n.box(x + dx, 1.1, z + 0.11, 0.05, 0.6, 0.06, '#d8c27a');
+      if (dir === 0 || (i + dir) % 3 === 0) { // toldo inclinado, listrado
+        const stripes = 8, sw = (step - 0.5) / stripes;
+        for (let k = 0; k < stripes; k++) {
+          const x0 = x - (step - 0.5) / 2 + k * sw, c = k % 2 ? TRIM : awning, q = [f.p(x0, 2.7, half + 0.75), f.p(x0 + sw, 2.7, half + 0.75), f.p(x0 + sw, 3.35, z + 0.15), f.p(x0, 3.35, z + 0.15)];
+          f.solid.quad(q[0], q[1], q[2], q[3], c); f.solid.quad(q[3], q[2], q[1], q[0], c);
+          f.box(x0 + sw / 2, 2.5, half + 0.75, sw * 0.96, 0.2, 0.03, c);
+        }
+      }
+    }
+  });
+  slab(b, 0, 3.8, 0, w + 0.7, 0.28, d + 0.7, TRIM); slab(b, 0, 4.08, 0, w + 0.3, 0.14, d + 0.3, STONE);
 }
 
-// ---------- prédios modulares: base + andares repetidos + coroamento ----------
 export function tower(b, r, w, d, floors, style, color, cell) {
-  b.band(0, 0, 0, w, 3.8, d, STRIP.shop, r.pick(PASTEL), cell);
-  b.box(0, 3.8, 0, w + 1, 0.22, d + 1, '#f6f2ea');
   const fh = 3.2, neon = r.pick(NEON);
-  let y = 4, cw = w, cd = d;
+  shopFront(b, r, w, d, color);
+  b.collide(0, 0, 0, w, 4, d);
+  let y = 4.22, cw = w, cd = d;
+  const wall = style === 'glass' ? '#c8c6c0' : color, glassy = style === 'glass';
   for (let f = 0; f < floors; f++) {
-    if (style !== 'deco' && f && f === Math.floor(floors * 0.7) && r.chance(0.6)) { b.box(0, y, 0, cw + 0.3, 0.25, cd + 0.3, '#f6f2ea'); cw -= 2; cd -= 2; }
-    b.band(0, y, 0, cw, fh, cd, STRIP[style], color, cell);
-    const near = b.fine(); // relevo que só é desenhado de perto
-    near.box(0, y + fh - 0.14, 0, cw + 0.34, 0.14, cd + 0.34, '#e6e1d8');
-    for (const x of [-cw / 2, cw / 2]) for (const z of [-cd / 2, cd / 2]) near.box(x, y, z, 0.34, fh - 0.14, 0.34, '#f6f2ea');
-    if (style !== 'glass') for (let x = -cw / 2 + 2; x < cw / 2 - 1; x += 2.67) if (r.chance(0.16)) { near.box(x, y + 0.45, cd / 2 + 0.22, 0.7, 0.42, 0.44, '#c8c6c0'); near.box(x, y + 0.53, cd / 2 + 0.45, 0.5, 0.26, 0.02, '#4a4b52'); }
-    if (style === 'balcony') { near.box(0, y + 1.1, cd / 2 + 0.87, cw, 0.07, 0.07, '#8a8d91'); for (let x = -cw / 2; x <= cw / 2; x += 0.8) near.box(x, y + 0.16, cd / 2 + 0.87, 0.05, 0.96, 0.05, '#8a8d91'); }
-    if (style === 'balcony' || style === 'deco') b.box(0, y, cd / 2 + 0.45, style === 'deco' ? cw * 0.5 : cw, 0.16, 0.9, '#f6f2ea');
+    if (style !== 'deco' && f && f === Math.floor(floors * 0.7) && r.chance(0.7)) { // recuo com terraço
+      cw -= 2.4; cd -= 2.4;
+      faces(b, cw + 2.2, cd + 2.2, (s, len, half) => { s.box(0, y + 1, half - 0.08, len, 0.09, 0.09, DARK); for (let x = -len / 2; x <= len / 2; x += 1.1) s.box(x, y, half - 0.08, 0.06, 1, 0.06, DARK); });
+      for (const sx of [-1, 1]) b.item('bush', (sx * cw) / 2 + sx * 0.6, 0, 0.8, null, 0, y);
+    }
+    b.box(0, y, 0, cw - 0.5, fh, cd - 0.5, GLASS); // miolo de vidro, recuado
+    faces(b, cw, cd, (s, len, half, dir) => {
+      const cols = Math.max(2, Math.round(len / (glassy ? 1.8 : style === 'office' ? 2.4 : 3.2))), step = len / cols, pier = glassy ? 0.09 : style === 'office' ? 0.75 : 0.95;
+      for (let i = 0; i <= cols; i++) s.box(-len / 2 + (pier / 2) + (i / cols) * (len - pier), y, half - 0.14, pier, fh, 0.3, glassy ? '#dfe2e4' : wall);
+      const sill = glassy ? 0.3 : 0.95, head = glassy ? 0.06 : 0.55;
+      slab(s, 0, y, half - 0.17, len - 0.1, sill, 0.28, wall);
+      if (!glassy) { slab(s, 0, y + fh - head, half - 0.17, len - 0.1, head, 0.28, wall); slab(s, 0, y + sill, half - 0.02, len, 0.09, 0.22, TRIM); }
+      for (let i = 0; i < cols; i++) {
+        const x = -len / 2 + (i + 0.5) * step, gw = step - pier, gh = fh - sill - head;
+        if (r.chance(0.24)) pane(s, x, y + sill + 0.09, half - 0.24, gw - 0.08, gh - 0.14, r.pick(LIT), true);
+        const n = s.fine(); // caixilho, cortina e ar-condicionado
+        n.box(x, y + sill, half - 0.22, 0.05, gh, 0.05, glassy ? '#9aa3a8' : TRIM); if (!glassy) n.box(x, y + sill + gh * 0.62, half - 0.22, gw, 0.05, 0.05, TRIM);
+        if (!glassy && (i * 7 + f * 3 + dir) % 5 === 1) pane(n, x - gw * 0.28, y + sill + 0.1, half - 0.23, gw * 0.3, gh - 0.16, '#ffe2b8');
+        if (style === 'office' && (i + f * 5 + dir) % 9 === 2) { n.box(x, y + 0.3, half + 0.16, 0.75, 0.45, 0.34, '#c8c6c0'); n.box(x - 0.1, y + 0.37, half + 0.34, 0.4, 0.31, 0.02, '#5d6167'); }
+        if (style === 'deco') { slab(s, x, y + sill + gh, half + 0.2, gw + 0.45, 0.1, 0.55, TRIM); if (dir === 0 && (i === 0 || i === cols - 1)) n.box(x, y + 0.45, half + 0.02, gw * 0.7, 0.07, 0.04, neon); }
+      }
+      if (style === 'balcony' && !(dir & 1) && f % 1 === 0) { // sacadas corridas com guarda-corpo
+        slab(s, 0, y, half + 0.5, len - 0.6, 0.16, 1.1, TRIM);
+        s.box(0, y + 1.1, half + 1.01, len - 0.6, 0.07, 0.07, DARK);
+        for (let x = -len / 2 + 0.35; x <= len / 2 - 0.3; x += 1.5) s.box(x, y + 0.16, half + 1.01, 0.06, 0.95, 0.06, DARK);
+        const n = s.fine(); for (let x = -len / 2 + 0.5; x <= len / 2 - 0.4; x += 0.25) n.box(x, y + 0.16, half + 1.01, 0.025, 0.95, 0.025, '#5d6167');
+        for (let i = 0; i < cols; i++) if ((i + f * 2) % 3 === 0) { const x = -len / 2 + (i + 0.5) * step; n.box(x, y + 0.16, half + 0.6, 0.36, 0.3, 0.36, '#b05c42'); n.cyl(x, y + 0.46, half + 0.6, 0.24, 0.3, 0.3, '#3f8a55', 9); n.cyl(x, y + 0.76, half + 0.6, 0.3, 0.04, 0.3, '#54a060', 9); }
+      }
+    });
+    slab(b, 0, y + fh - (glassy ? 0.14 : 0), 0, cw + (glassy ? 0.14 : 0.24), 0.14, cd + (glassy ? 0.14 : 0.24), glassy ? '#dfe2e4' : TRIM);
     y += fh;
   }
-  b.band(0, y, 0, cw + 0.4, 1.4, cd + 0.4, STRIP.crown, color, cell);
-  b.box(0, y + 1.4, 0, cw + 0.4, 0.1, cd + 0.4, '#8a8d91');
-  b.collide(0, 0, 0, w, 4, d); b.collide(0, 4, 0, cw, y - 2.6, cd);
-  b.box(-cw / 4, y + 1.5, -cd / 6, 1.8, 0.9, 1.4, '#c8c6c0');
-  // caixa d'água e cano de descida
-  b.cyl(cw / 4, y + 2.3, cd / 5, 1, 1, 1.5, '#8b6f57', 12); b.cyl(cw / 4, y + 3.8, cd / 5, 1.08, 0.08, 0.6, '#5a3e3a', 12);
-  for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) b.box(cw / 4 + x, y + 1.4, cd / 5 + z, 0.1, 0.9, 0.1, DARK);
+  // coroamento: cornija em degraus e platibanda
+  slab(b, 0, y, 0, cw + 0.5, 0.3, cd + 0.5, TRIM); slab(b, 0, y + 0.3, 0, cw + 0.9, 0.18, cd + 0.9, TRIM);
+  b.box(0, y + 0.48, 0, cw + 0.2, 0.12, cd + 0.2, STONE);
+  faces(b, cw + 0.4, cd + 0.4, (s, len, half) => { s.box(0, y + 0.48, half - 0.12, len, 0.9, 0.24, wall); s.box(0, y + 1.38, half - 0.12, len + 0.08, 0.12, 0.36, TRIM); const n = s.fine(); for (let x = -len / 2 + 0.4; x < len / 2; x += 0.8) n.box(x, y - 0.22, half - 0.05, 0.22, 0.22, 0.34, TRIM); });
+  y += 0.6;
+  b.collide(0, 4, 0, cw, y - 3.2, cd);
   const n = b.fine();
-  n.box(w / 2 + 0.12, 0, -d / 2 + 0.5, 0.16, 3.8, 0.16, '#6e6a64');
-  entrance(n, d / 2);
-  const low = Math.min(floors, Math.floor(floors * 0.7) || 1); // andares antes do recuo
-  for (let f = 0; f < low; f++) {
-    const fy = 4 + f * fh;
-    n.box(0, fy - 0.08, 0, w + 0.24, 0.16, d + 0.24, '#f6f2ea'); // cornija
-    if (style !== 'glass' && f % 2 === 0) for (const x of [-w / 4, w / 4]) if (style !== 'deco' || Math.abs(x) > 1.6) balcony(n, x, fy + 0.05, d / 2, Math.min(2.4, w / 3));
-    if ((f * 7 + Math.round(w)) % 3 === 0) aircon(n, w / 2, fy + 0.7, ((f % 3) - 1) * d * 0.22);
+  b.box(-cw / 4, y, -cd / 6, 2.4, 1.6, 2, '#c8c6c0'); slab(b, -cw / 4, y + 1.6, -cd / 6, 2.7, 0.15, 2.3, STONE); // casa de máquinas
+  if (glassy) { b.box(0, y, 0, cw * 0.55, 2.4, cd * 0.55, '#9aa3a8'); b.box(0, y + 2.4, 0, cw * 0.3, 1.4, cd * 0.3, '#dfe2e4'); b.cyl(0, y + 3.8, 0, 0.22, 0.05, 7, '#8a8d91', 8); b.box(0, y + 10.8, 0, 0.3, 0.3, 0.3, '#ff2a2a', { glow: true }); }
+  else { // caixa-d'água de madeira sobre pés
+    b.cyl(cw / 4, y + 1.6, cd / 5, 1.15, 1.15, 1.8, '#8b6f57', 16); b.cyl(cw / 4, y + 3.4, cd / 5, 1.3, 0.08, 0.8, '#5a3e3a', 16);
+    for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) b.box(cw / 4 + x, y, cd / 5 + z, 0.14, 1.6, 0.14, DARK);
+    for (const h of [1.85, 2.5, 3.1]) n.cyl(cw / 4, y + h, cd / 5, 1.18, 1.18, 0.07, DARK, 16);
   }
-  // relevo da fachada: peitoris por andar e pilares entre os vãos
-  let top = 4 + low * fh;
-  for (let f = 0; f < low; f++) { const fy = 4 + f * fh; for (const [z, len] of [[d / 2 + 0.07, w], [-d / 2 - 0.07, w]]) n.box(0, fy + 0.66, z, len, 0.09, 0.16, '#e6e1d8'); for (const x of [-w / 2 - 0.07, w / 2 + 0.07]) n.box(x, fy + 0.66, 0, 0.16, 0.09, d, '#e6e1d8'); }
-  for (let x = -w / 2; x <= w / 2 + 0.01; x += w / Math.max(2, Math.round(w / 4))) { n.box(x, 4, d / 2 + 0.06, 0.22, top - 4, 0.14, '#f6f2ea'); n.box(x, 0, d / 2 + 0.09, 0.34, 3.8, 0.2, '#d7d5cf'); n.box(x, 0, d / 2 + 0.1, 0.42, 0.4, 0.24, '#8a867f'); }
-  for (const x of [-1.05, 1.05]) { n.box(x, 2.15, d / 2 + 0.16, 0.14, 0.26, 0.14, DARK); n.box(x, 2.19, d / 2 + 0.25, 0.09, 0.17, 0.05, '#ffcf8a', { glow: true }); }
-  n.box(1.65, 1.3, d / 2 + 0.12, 0.2, 0.32, 0.05, '#9aa3a8'); for (let i = 0; i < 4; i++) n.box(1.65, 1.36 + i * 0.06, d / 2 + 0.15, 0.1, 0.025, 0.012, DARK);
-  n.cyl(w / 2 - 0.7, 0, d / 2 + 0.5, 0.25, 0.3, 0.8, '#4f6f73', 14); n.cyl(w / 2 - 0.7, 0.8, d / 2 + 0.5, 0.32, 0.12, 0.14, DARK, 14);
-  // telhado: ventiladores, dutos e antena
-  for (const x of [-0.45, 0.45]) n.cyl(-cw / 4 + x, y + 2.4, -cd / 6, 0.34, 0.34, 0.1, '#5d6167', 12);
-  n.box(0, y + 1.5, cd / 4, cw * 0.5, 0.22, 0.22, '#9aa3a8'); n.box(cw * 0.25, y + 1.5, cd / 4 - 0.6, 0.22, 0.22, 1.3, '#9aa3a8');
-  n.box(-cw / 3, y + 1.4, cd / 4, 0.05, 2, 0.05, DARK); for (let i = 0; i < 3; i++) n.box(-cw / 3, y + 2.6 + i * 0.3, cd / 4, 0.8 - i * 0.18, 0.03, 0.03, DARK);
-  if (style === 'deco') {
-    b.box(0, 3.8, d / 2 + 0.2, 0.8, y - 1.2, 0.45, '#f6f2ea');
-    for (const x of [-0.46, 0.46]) b.box(x, 4, d / 2 + 0.42, 0.08, y - 1.6, 0.06, neon, { glow: true });
-    for (const s of [-1, 1]) b.box(0, y + 1.3, (s * (cd + 0.4)) / 2, cw + 0.4, 0.09, 0.09, neon, { glow: true });
-    b.at(0, d / 2 + 0.5).plate(0, y + 1.6, 0, Math.min(w * 0.8, 6), 1.3, horizontal(r.pick([0, 4, 7])));
-  } else if (floors > 6) { b.box(0, y + 1.5, 0, 0.14, 5, 0.14, DARK); b.box(0, y + 6.5, 0, 0.22, 0.22, 0.22, '#ff2a2a', { glow: true }); }
-  // toldo e letreiro da loja
-  b.box(0, 3.0, d / 2 + 0.55, w * 0.6, 0.14, 1.1, r.pick(PAINT));
-  b.plate(0, 3.2, d / 2 + 1.12, Math.min(w * 0.55, 5), 0.85, horizontal(r.pick([1, 2, 3, 5])));
-  if (r.chance(0.5)) { const x = r.pick([-1, 1]) * (w / 2 - 0.2); b.box(x, 4.4, d / 2 + 0.7, 0.14, 4, 1.1, DARK); const id = r.int(0, 7); for (const [dx, dir] of [[0.09, 1], [-0.09, 3]]) b.at(x + dx, d / 2 + 0.7, dir).plate(0, 4.45, 0, 1, 3.9, vertical(id)); }
+  n.box(0, y, cd / 4, cw * 0.45, 0.3, 0.3, '#9aa3a8'); for (const x of [-0.9, 0.9]) { n.box(x, y, cd / 4 - 1, 0.9, 0.6, 0.9, '#c8c6c0'); n.cyl(x, y + 0.6, cd / 4 - 1, 0.32, 0.32, 0.12, '#5d6167', 14); }
+  if (style === 'deco') { // aleta central em degraus, com neon e letreiro
+    slab(b, 0, 4.22, d / 2 + 0.3, 1.1, y - 3, 0.6, TRIM); slab(b, 0, y + 1.22, d / 2 + 0.2, 0.7, 1.2, 0.45, TRIM); slab(b, 0, y + 2.42, d / 2 + 0.1, 0.3, 1, 0.3, neon);
+    for (const x of [-0.6, 0.6]) b.box(x, 4.3, d / 2 + 0.58, 0.09, y - 3.4, 0.07, neon, { glow: true });
+    for (const s of [-1, 1]) b.box(0, y + 0.9, (s * (cd + 0.66)) / 2, cw + 0.5, 0.1, 0.1, neon, { glow: true });
+    for (let k = 0; k < 3; k++) for (const x of [-w / 2 + 1, w / 2 - 1]) b.box(x, y + 0.55 + k * 0.22, d / 2 + 0.22, 1.2, 0.09, 0.08, neon);
+    b.at(0, d / 2 + 0.7).plate(0, y + 0.2, 0, Math.min(w * 0.7, 6), 1.2, horizontal(r.pick([0, 4, 7])));
+  }
+  b.plate(0, 3.35, d / 2 + 0.42, Math.min(w * 0.55, 5), 0.8, horizontal(r.pick([1, 2, 3, 5])));
+  if (r.chance(0.5)) { const x = r.pick([-1, 1]) * (w / 2 - 0.2); b.box(x, 4.6, d / 2 + 0.9, 0.14, 4, 1.1, DARK, { bottom: true }); const id = r.int(0, 7); for (const [dx, dir] of [[0.09, 1], [-0.09, 3]]) b.at(x + dx, d / 2 + 0.9, dir).plate(0, 4.65, 0, 1, 3.9, vertical(id)); n.box(x, 8.4, d / 2 + 0.3, 0.08, 0.08, 0.7, DARK); n.box(x, 4.8, d / 2 + 0.3, 0.08, 0.08, 0.7, DARK); }
+}
+
+// janela de casa com profundidade: vidro, moldura saliente, peitoril, travessas e venezianas
+function sash(b, r, x, y, z, w, h, shutter) {
+  pane(b, x, y, z + 0.02, w, h, GLASS);
+  if (r.chance(0.3)) pane(b, x, y + 0.04, z + 0.03, w - 0.1, h - 0.08, '#ffcf8a', true);
+  for (const s of [-1, 1]) b.box(x + s * (w / 2 + 0.06), y - 0.04, z + 0.08, 0.12, h + 0.1, 0.16, TRIM);
+  slab(b, x, y + h, z + 0.11, w + 0.34, 0.14, 0.24, TRIM); slab(b, x, y - 0.14, z + 0.13, w + 0.36, 0.11, 0.28, TRIM);
+  const n = b.fine();
+  n.box(x, y, z + 0.06, 0.05, h, 0.05, TRIM); n.box(x, y + h * 0.55, z + 0.065, w, 0.05, 0.05, TRIM);
+  if (shutter) for (const s of [-1, 1]) { const sx = x + s * (w / 2 + 0.38); b.box(sx, y, z + 0.06, 0.44, h, 0.08, shutter); for (let k = 1; k < 8; k++) n.box(sx, y + (k * h) / 8, z + 0.11, 0.36, 0.035, 0.03, DARK); }
+}
+// telhado de quatro águas com beiral e cumeeira
+function hip(b, y, w, rise, d, color) {
+  const hw = w / 2, hd = d / 2, ridge = Math.max(0.2, hw - hd), p = (x, h, z) => b.p(x, y + h, z);
+  const a = p(-hw, 0, -hd), c = p(hw, 0, -hd), e = p(hw, 0, hd), g = p(-hw, 0, hd), r0 = p(-ridge, rise, 0), r1 = p(ridge, rise, 0);
+  b.solid.quad(g, e, r1, r0, color); b.solid.quad(c, a, r0, r1, color); b.solid.tri(e, c, r1, color); b.solid.tri(a, g, r0, color);
+  b.solid.quad(a, c, e, g, TRIM);
+  for (const [s, u] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.line(s * hw, y + 0.02, u * hd, s * ridge, y + rise + 0.02, 0, '#4c3a30', 0.07);
+  b.box(0, y + rise - 0.04, 0, ridge * 2 + 0.2, 0.13, 0.22, '#4c3a30');
+  const n = b.fine(); for (let i = 1; i < 7; i++) { const t = i / 7, x = hw - (hw - ridge) * t, z = hd * (1 - t); for (const s of [-1, 1]) { n.box(0, y + rise * t, s * z, x * 2, 0.05, 0.07, color); n.box(s * x, y + rise * t, 0, 0.07, 0.05, z * 2, color); } }
 }
 
 export function house(b, r, w, d, cell) {
-  const floors = r.chance(0.4) ? 2 : 1, h = floors * 2.9, color = r.pick(PASTEL);
-  for (let f = 0; f < floors; f++) b.band(0, f * 2.9, 0, w, 2.9, d, STRIP.home, color, cell);
+  const kind = r.int(0, 3), floors = kind === 0 || kind === 3 ? 2 : 1, h = floors * 2.9 + 0.35, color = r.pick(PASTEL);
+  const tile = r.pick(['#7a4b3a', '#5a3e3a', '#44484f', '#3d4a5c']), shutter = r.pick(['#3d4a5c', '#2f4f4f', '#8c3b2e', '#6b5b73']);
+  slab(b, 0, 0, 0, w + 0.2, 0.35, d + 0.2, STONE);
+  b.box(0, 0.35, 0, w, h - 0.35, d, color);
   b.collide(0, 0, 0, w, h, d);
-  const rise = r.range(1, 1.7), tile = r.pick(['#7a4b3a', '#5a3e3a', '#44484f', '#3d4a5c']), half = (d + 0.9) / 2;
-  b.roof(0, h, 0, w + 0.9, rise, d + 0.9, tile, color);
-  const top = b.fine(); // fiadas de telha, cumeeira, calha e cano
-  for (const s of [-1, 1]) { // telhas-canal descendo a água
-    const len = Math.hypot(rise, half), cols = Math.round((w + 0.9) / 0.3);
-    for (let i = 0; i <= cols; i++) {
-      const x = -(w + 0.9) / 2 + (i / cols) * (w + 0.9);
-      top.shape(new THREE.CylinderGeometry(0.062, 0.072, len, 8, 1, true, -1.6, 3.2).rotateX(Math.PI / 2).rotateX(s * Math.atan2(rise, half)).translate(x, h + rise / 2 + 0.012, (s * half) / 2), tile, { two: true });
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box(x, 0.35, z, 0.24, h - 0.35, 0.24, TRIM); // cunhais
+  for (let f = 1; f < floors; f++) slab(b, 0, f * 2.9 + 0.2, 0, w + 0.22, 0.2, d + 0.22, TRIM);
+  const door = -w / 2 + 1.3;
+  faces(b, w, d, (s, len, half, dir) => {
+    for (let f = 0; f < floors; f++) {
+      const cols = Math.max(1, Math.floor((len - (dir === 0 && !f ? 2.2 : 0.4)) / 2.2)), from = -len / 2 + (dir === 0 && !f ? 2.2 : 0.2), step = (len / 2 - 0.2 - from) / cols;
+      for (let i = 0; i < cols; i++) sash(s, r, from + (i + 0.5) * step, f * 2.9 + 1.15, half, kind === 2 ? 1.6 : 1.05, 1.35, kind !== 2 && dir === 0 ? shutter : null);
     }
-    for (let i = 1; i < 8; i++) top.box(0, h + rise * (1 - i / 8) + 0.02, s * half * (i / 8), w + 0.94, 0.045, 0.05, tile);
-  }
-  top.box(0, h + rise - 0.03, 0, w + 1, 0.12, 0.24, '#4c3a30');
-  for (const s of [-1, 1]) top.box(0, h - 0.1, s * (half + 0.04), w + 1, 0.11, 0.13, '#dfe2e4');
-  top.box(w / 2 + 0.1, 0, -d / 2 + 0.2, 0.1, h, 0.1, '#dfe2e4');
-  aircon(top, w / 2, 0.9, d / 6);
-  b.box(-w / 2 + 1.3, 0, d / 2 + 0.02, 1.2, 2.2, 0.1, '#6e4b37');
+  });
+  // porta com moldura, degraus e maçaneta
+  b.box(door, 0.35, d / 2 + 0.04, 1.15, 2.2, 0.1, '#6e4b37'); for (const s of [-1, 1]) b.box(door + s * 0.66, 0.35, d / 2 + 0.09, 0.14, 2.35, 0.18, TRIM);
+  slab(b, door, 2.6, d / 2 + 0.12, 1.55, 0.16, 0.26, TRIM);
   const near = b.fine();
-  near.box(-w / 2 + 1.72, 1.05, d / 2 + 0.1, 0.08, 0.08, 0.08, '#ffd24a'); near.box(-w / 2 + 1.3, 0, d / 2 + 0.55, 1.8, 0.16, 0.9, '#b4aea4');
-  for (const x of [-w / 2 + 0.4, -w / 2 + 2.2]) near.box(x, 0, d / 2 + 1.1, 0.12, 2.35, 0.12, '#f6f2ea');
-  for (let f = 0; f < floors; f++) for (let x = 0.2; x < w / 2; x += 2) { const y = f * 2.9 + 0.75; near.box(x, y, d / 2 + 0.1, 1.3, 0.09, 0.22, '#f6f2ea'); near.box(x, y + 1.45, d / 2 + 0.08, 1.3, 0.1, 0.18, '#f6f2ea'); for (const sx of [-0.74, 0.74]) near.box(x + sx, y + 0.09, d / 2 + 0.05, 0.18, 1.36, 0.08, '#3d4a5c'); }
-  for (let f = 0; f < floors; f++) for (let x = 0.2; x < w / 2; x += 2) { // floreiras
-    near.box(x, f * 2.9 + 0.5, d / 2 + 0.22, 1.2, 0.2, 0.24, '#6e4b37');
-    for (let i = 0; i < 5; i++) { near.box(x - 0.48 + i * 0.24, f * 2.9 + 0.7, d / 2 + 0.22, 0.2, 0.12, 0.18, '#3f8a55'); near.box(x - 0.48 + i * 0.24, f * 2.9 + 0.82, d / 2 + 0.24, 0.07, 0.07, 0.07, ['#ff5c8a', '#ffd24a', '#f4f4f2'][i % 3]); }
+  for (const y of [0.55, 1.5]) for (const x of [-0.25, 0.25]) near.box(door + x, y, d / 2 + 0.095, 0.36, 0.75, 0.03, '#5a3e3a');
+  near.box(door + 0.42, 1.35, d / 2 + 0.13, 0.08, 0.08, 0.08, '#ffd24a'); near.box(door + 0.95, 2.0, d / 2 + 0.1, 0.13, 0.22, 0.12, DARK); near.box(door + 0.95, 2.03, d / 2 + 0.17, 0.08, 0.14, 0.04, '#ffcf8a', { glow: true });
+  b.box(door, 0, d / 2 + 0.75, 1.7, 0.18, 0.55, STONE); b.box(door, 0, d / 2 + 0.35, 1.9, 0.34, 0.5, STONE);
+  if (kind === 1) { // bangalô: varanda na frente toda, com colunas e guarda-corpo
+    slab(b, 0, 0.1, d / 2 + 0.95, w + 0.3, 0.25, 1.9, '#9a6b47');
+    for (const x of [-w / 2, -w / 2 + 2.3, w / 6, w / 2]) { b.cyl(x, 0.35, d / 2 + 1.75, 0.13, 0.1, 2.4, TRIM, 14); b.box(x, 0.35, d / 2 + 1.75, 0.32, 0.18, 0.32, TRIM); b.box(x, 2.6, d / 2 + 1.75, 0.3, 0.15, 0.3, TRIM); }
+    slab(b, 0, 2.75, d / 2 + 0.98, w + 0.5, 0.16, 2.1, tile); b.box(0, 2.91, d / 2 + 0.7, w + 0.2, 0.14, 1.4, tile);
+    b.box((-w / 2 + 2.3 + w / 2) / 2, 1.2, d / 2 + 1.75, w - 2.3, 0.08, 0.1, TRIM); for (let x = -w / 2 + 2.6; x < w / 2; x += 0.3) near.box(x, 0.35, d / 2 + 1.75, 0.06, 0.86, 0.06, TRIM);
+  } else { slab(b, door, 2.85, d / 2 + 0.65, 2, 0.14, 1.3, tile); for (const x of [-0.85, 0.85]) b.box(door + x, 0.35, d / 2 + 1.2, 0.13, 2.5, 0.13, TRIM); }
+  if (kind === 3) { // sacada sobre a entrada da sala
+    slab(b, w / 5, 2.95, d / 2 + 0.6, w / 2, 0.18, 1.2, TRIM); b.box(w / 5, 4.1, d / 2 + 1.18, w / 2, 0.08, 0.08, DARK);
+    for (let x = 0; x <= w / 2; x += 0.22) near.box(w / 5 - w / 4 + x, 3.13, d / 2 + 1.18, 0.035, 0.98, 0.035, DARK);
   }
-  for (let f = 0; f < floors; f++) for (let x = 0.2; x < w / 2; x += 2) { // vidraça com caixilho e cortinas
-    const y = f * 2.9 + 0.84;
-    near.box(x, y, d / 2 + 0.035, 1.24, 1.34, 0.02, '#45627a');
-    for (const dx of [-0.6, 0, 0.6]) near.box(x + dx, y, d / 2 + 0.06, 0.05, 1.34, 0.03, '#f6f2ea'); for (const dy of [0, 0.66, 1.29]) near.box(x, y + dy, d / 2 + 0.065, 1.24, 0.05, 0.03, '#f6f2ea');
-    for (const dx of [-0.46, 0.46]) near.box(x + dx, y + 0.05, d / 2 + 0.05, 0.22, 1.22, 0.012, '#ffe2b8');
+  if (kind === 2) { // moderna: laje reta, faixa de madeira e pergolado
+    slab(b, 0, h, 0, w + 0.8, 0.26, d + 0.8, TRIM); b.box(0, h + 0.26, 0, w + 0.4, 0.3, d + 0.4, color); b.box(0, h + 0.56, 0, w + 0.55, 0.08, d + 0.55, STONE);
+    for (let i = 0; i < 9; i++) b.box(w / 2 - 0.25 - i * 0.2, 0.35, d / 2 + 0.07, 0.11, h - 0.35, 0.12, '#9a6b47');
+    b.box(-w / 4, h + 0.56, -d / 5, 1.6, 0.8, 1.4, '#c8c6c0');
+    for (let i = 0; i < 7; i++) slab(b, w / 2 + 1.6, 2.75, -2.2 + i * 0.7, 3.2, 0.1, 0.14, '#9a6b47'); for (const z of [-2.2, 2]) b.box(w / 2 + 3.1, 0, z, 0.14, 2.75, 0.14, '#9a6b47');
+  } else {
+    const rise = r.range(1.4, 2.2);
+    if (kind === 0) { b.roof(0, h, 0, w + 0.9, rise, d + 0.9, tile, color); for (const s of [-1, 1]) { b.line(s * (w / 2 + 0.46), h, -d / 2 - 0.45, s * (w / 2 + 0.46), h + rise, 0, TRIM, 0.09); b.line(s * (w / 2 + 0.46), h + rise, 0, s * (w / 2 + 0.46), h, d / 2 + 0.45, TRIM, 0.09); }
+      slab(b, w / 5, h + rise * 0.3, d / 4, 1.4, 0.9, 1.1, color); b.at(w / 5, d / 4).roof(0, h + rise * 0.3 + 0.9, 0, 1.7, 0.55, 1.4, tile, color); pane(b, w / 5, h + rise * 0.3 + 0.2, d / 4 + 0.57, 0.8, 0.6, GLASS); // água-furtada
+    } else hip(b, h, w + 0.9, rise, d + 0.9, tile);
+    b.box(-w / 4, h, -d / 5, 0.65, rise + 0.5, 0.65, '#8b5a48'); b.box(-w / 4, h + rise + 0.5, -d / 5, 0.85, 0.16, 0.85, '#4c3a30'); b.box(-w / 4, h + rise + 0.66, -d / 5, 0.3, 0.3, 0.3, DARK);
+    for (const s of [-1, 1]) b.box(0, h - 0.12, s * (d / 2 + 0.48), w + 1, 0.12, 0.13, '#dfe2e4');
   }
-  near.box(-w / 2 + 0.5, 1.75, d / 2 + 0.1, 0.13, 0.22, 0.12, DARK); near.box(-w / 2 + 0.5, 1.78, d / 2 + 0.17, 0.08, 0.14, 0.04, '#ffcf8a', { glow: true });
-  near.box(-w / 2 + 2.05, 1.25, d / 2 + 0.06, 0.07, 0.12, 0.04, '#dfe2e4');
-  for (let x = -w / 2 + 3; x <= w / 2 + 0.3; x += 0.26) { near.box(x, 0, d / 2 + 1.6, 0.09, 0.72, 0.04, '#f6f2ea'); near.roof(x, 0.72, d / 2 + 1.6, 0.09, 0.09, 0.04, '#f6f2ea', '#f6f2ea'); }
-  for (const y of [0.2, 0.54]) near.box((-w / 2 + 3 + w / 2 + 0.3) / 2, y, d / 2 + 1.57, w - 2.7, 0.06, 0.03, '#f6f2ea');
-  for (let i = 0; i < 4; i++) near.cyl(-w / 2 + 1.3 + (i % 2) * 0.12, 0, d / 2 + 1.3 + i * 0.5, 0.24, 0.22, 0.04, '#a5a199', 14);
-  for (const y of [0.35, 1.25]) near.box(-w / 2 + 1.3, y, d / 2 + 0.085, 0.85, 0.65, 0.02, '#5a3e3a'); // almofadas da porta
-  near.box(-w / 2 + 2.6, 0, d / 2 + 1.5, 0.08, 0.95, 0.08, DARK); near.box(-w / 2 + 2.6, 0.95, d / 2 + 1.5, 0.34, 0.26, 0.44, '#3d4a5c'); near.box(-w / 2 + 2.79, 1.08, d / 2 + 1.5, 0.03, 0.24, 0.06, '#d9534f');
-  near.box(w / 4, h, -d / 5, 0.6, 1.9, 0.6, '#8b5a48'); near.box(w / 4, h + 1.9, -d / 5, 0.76, 0.14, 0.76, '#4c3a30');
-  for (const x of [-w / 2, w / 2]) near.box(x, h - 0.1, d / 2 + 0.45, 0.12, 0.12, 0.9, '#6e6a64');
-  b.box(-w / 2 + 1.3, 2.35, d / 2 + 0.6, 2, 0.12, 1.2, '#f6f2ea');
-  b.box(w / 2 + 1.6, 0, 0, 3, 0.05, 4.6, '#b4aea4');
+  near.box(w / 2 + 0.1, 0, -d / 2 + 0.2, 0.1, h, 0.1, '#dfe2e4');
+  aircon(near, w / 2 + 0.05, 1.0, d / 4);
+  // garagem lateral, cerca e jardim
+  if (kind === 0 || kind === 3) { b.box(w / 2 + 1.65, 0, -0.4, 3.1, 2.6, d - 0.8, color, { solid: true }); slab(b, w / 2 + 1.65, 2.6, -0.3, 3.4, 0.22, d - 0.4, TRIM); const z = d / 2 - 0.77; for (let k = 0; k < 6; k++) b.box(w / 2 + 1.65, 0.05 + k * 0.37, z, 2.5, 0.33, 0.06, '#dfe2e4'); }
+  b.box(w / 2 + 1.6, 0, d / 2 + 1, 3, 0.05, 2.8, '#b4aea4');
+  for (let x = -w / 2 + 2.4; x <= w / 2; x += 0.3) { near.box(x, 0, d / 2 + 2.4, 0.1, 0.75, 0.05, TRIM); }
+  for (const y of [0.2, 0.55]) b.box(1.2, y, d / 2 + 2.37, w - 2.4, 0.07, 0.04, TRIM);
+  for (let x = -w / 2 + 2.9; x < w / 2; x += 1.3) b.item('bush', x, d / 2 + 0.55, 0.6);
 }
 
 export function shack(b, r, cell) {

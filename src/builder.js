@@ -180,6 +180,7 @@ export class Builder {
     buf.quad(b, a, A, B, color);
     buf.quad(c, b, B, C, color);
     buf.quad(a, e, E, A, color);
+    if (opt.bottom) buf.quad(a, b, c, e, color); // visto de baixo (marquises e beirais)
     if (opt.solid) this.collide(x, y, z, w, h, d);
   }
   // telhado de duas águas, cumeeira ao longo de x
