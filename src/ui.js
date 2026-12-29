@@ -189,7 +189,7 @@ export class UI {
       this.toggle('Vibração ao tocar', 'vibration');
       this.button('Editar botões na tela', () => { this.sel = 'ls'; this.push('editor'); });
       this.button('Restaurar padrão', () => {
-        const d = DEFAULTS(); for (const k of ['sens', 'invertY', 'vibration', 'layout']) s[k] = d[k];
+        const d = DEFAULTS(); for (const k of ['sens', 'invertY', 'vibration', 'thirdPerson', 'layout']) s[k] = d[k];
         this.app.applySettings(); this.render(false);
       });
     } else if (tabs[this.tab] === 'Ambiente') {
