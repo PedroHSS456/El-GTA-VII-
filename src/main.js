@@ -291,5 +291,6 @@ addEventListener('keydown', finish);
 setTimeout(() => {
   // em file:// o navegador esconde o texto do erro; capturando aqui ele aparece
   $('cine').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const g = window.app?.game; if (e.target.id === 'skip') g?.endCut(); else g?.advance(); });
-  try { window.app = new App(); ready = true; setTimeout(finish, Math.max(0, 7600 - (performance.now() - born))); } catch (e) { intro.remove(); window.onerror(`${e.message}\n${e.stack || ''}`, '', 0); }
+  try { window.app = new App(); ready = true; setTimeout(finish, Math.max(0, 7600 - (performance.now() - born))); } catch (e) { intro.remove(); window.onerror(`${e.message}
+${e.stack || ''}`, '', 0); }
 }, 900);
