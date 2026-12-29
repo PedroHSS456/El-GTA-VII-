@@ -1,5 +1,7 @@
 # Tarefas
 
+## Em andamento (ChatGPT, 29/12): erosão hidráulica procedural CPU com geração determinística, sediment/flow maps e integração de relevo natural no world.js. Implementação adaptada para WebGL1/Chrome 85 e orçamento de celular; sem gerar 1024² × 100 mil iterações no boot.
+
 ## Em andamento (ChatGPT, 29/12): SSAO screen-space compatível com WebGL1/Chrome 85. Implementação integrada ao pós-processamento existente, com qualidade e controles; sem temporal fake ou APIs WebGL2.
 
 ## Feito (ChatGPT, 29/12): criado src/material-system.js independente de pbr.js, com 22 presets, cache de texturas, fallback, materiais Standard/Physical e controles globais de wetness/emissive; inicializado no main.js e atualizado no loop. Os presets ainda não foram atribuídos aos meshes: kit.js, props.js e world.js continuam bloqueados e não foram alterados.
@@ -7,8 +9,7 @@
 ## Feito (ChatGPT, 29/12): arquivos antes bloqueados liberados pelo dono. Integração PBR aplicada aos pools instanciados de veículos e props, preservando cores por instância e mantendo o toggle gráfico PBR funcional. Presets são criados pelo material-system.js e atualizados com chuva/emissive. kit.js e props.js declaram os tipos de preset; world.js aplica e restaura materiais-base nas reconstruções. post.js e pbr.js foram revisados e preservados, sem substituição desnecessária. Build Android v0.1.54 concluído.
 
 ## Pendente (pedido em 29/12)
-1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás,
-   sem atravessar parede, também dirigindo. Sugestão: R3 alterna 1ª/3ª pessoa e opção no menu.
+1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás, sem atravessar parede, também dirigindo. Sugestão: R3 alterna 1ª/3ª pessoa e opção no menu.
 2. **Interações só nos botões que já estão na tela**, nenhum botão novo:
    - remover botão prompt e mostrar apenas texto de ação;
    - nas cenas, A avança e B pula, com controles visíveis;
