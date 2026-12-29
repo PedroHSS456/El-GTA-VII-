@@ -12,7 +12,7 @@ export const PADS = [
   { id: 'x', label: 'X', hint: 'Correr' }, { id: 'y', label: 'Y', hint: 'Interagir' },
   { id: 'l1', label: 'L1', hint: 'Agachar', w: 1.8 }, { id: 'l2', label: 'L2', hint: 'Aproximar a visão', w: 1.8 },
   { id: 'r1', label: 'R1', hint: 'Pular', w: 1.8 }, { id: 'r2', label: 'R2', hint: 'Correr', w: 1.8 },
-  { id: 'l3', label: 'L3', hint: 'Manter correndo' }, { id: 'r3', label: 'R3', hint: 'Nivelar visão' },
+  { id: 'l3', label: 'L3', hint: 'Manter correndo' }, { id: 'r3', label: 'R3', hint: 'Alternar câmera' },
   { id: 'start', label: '', hint: 'Pausa', icon: true },
 ];
 export const LAYOUT_VERSION = 2;
