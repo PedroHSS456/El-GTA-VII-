@@ -9,7 +9,9 @@ const VERTEX = `
   attribute float particleAge;
   attribute float particleLife;
   attribute float particleSize;
+  attribute float particleSizeEnd;
   attribute float particleOpacity;
+  attribute float particleOpacityEnd;
   attribute float particleAspect;
   attribute float particleAlive;
   uniform float pixelRatio;
@@ -19,11 +21,11 @@ const VERTEX = `
   void main() {
     float t = clamp(particleAge / max(particleLife, 0.0001), 0.0, 1.0);
     vColor = mix(colorStart, colorEnd, t);
-    vAlpha = particleAlive * particleOpacity;
+    vAlpha = particleAlive * mix(particleOpacity, particleOpacityEnd, t);
     vAspect = particleAspect;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = clamp(particleSize * pixelRatio * 180.0 / max(1.0, -mv.z), 1.0, 64.0);
+    gl_PointSize = clamp(mix(particleSize, particleSizeEnd, t) * pixelRatio * 180.0 / max(1.0, -mv.z), 1.0, 64.0);
   }
 `;
 
@@ -75,7 +77,9 @@ export class ParticleSystem {
     this._age = new Float32Array(this.count);
     this._life = new Float32Array(this.count);
     this._size = new Float32Array(this.count);
+    this._sizeEnd = new Float32Array(this.count);
     this._opacity = new Float32Array(this.count);
+    this._opacityEnd = new Float32Array(this.count);
     this._aspect = new Float32Array(this.count);
     this._alive = new Float32Array(this.count);
     this._rotation = new Float32Array(this.count);
@@ -91,7 +95,9 @@ export class ParticleSystem {
     geo.setAttribute('particleAge', new THREE.BufferAttribute(this._age, 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('particleLife', new THREE.BufferAttribute(this._life, 1));
     geo.setAttribute('particleSize', new THREE.BufferAttribute(this._size, 1));
+    geo.setAttribute('particleSizeEnd', new THREE.BufferAttribute(this._sizeEnd, 1));
     geo.setAttribute('particleOpacity', new THREE.BufferAttribute(this._opacity, 1));
+    geo.setAttribute('particleOpacityEnd', new THREE.BufferAttribute(this._opacityEnd, 1));
     geo.setAttribute('particleAspect', new THREE.BufferAttribute(this._aspect, 1));
     geo.setAttribute('particleAlive', new THREE.BufferAttribute(this._alive, 1).setUsage(THREE.DynamicDrawUsage));
     geo.setDrawRange(0, this.count);
@@ -145,8 +151,10 @@ export class ParticleSystem {
     this._velocity[o] = p.x; this._velocity[o + 1] = p.y; this._velocity[o + 2] = p.z;
     this._age[i] = 0;
     this._life[i] = THREE.MathUtils.lerp(this.lifeRange[0], this.lifeRange[1], Math.random());
-    this._size[i] = THREE.MathUtils.lerp(this.sizeRange[0], this.sizeRange[1], Math.random());
-    this._opacity[i] = THREE.MathUtils.lerp(this.opacityRange[0], this.opacityRange[1], Math.random());
+    this._size[i] = this.sizeRange[0];
+    this._sizeEnd[i] = this.sizeRange[1];
+    this._opacity[i] = this.opacityRange[0];
+    this._opacityEnd[i] = this.opacityRange[1];
     this._aspect[i] = this.aspect || 1;
     this._rotation[i] = Math.random() * Math.PI * 2;
     this._spin[i] = THREE.MathUtils.lerp(this.spinRange[0], this.spinRange[1], Math.random());
