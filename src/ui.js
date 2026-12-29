@@ -111,6 +111,7 @@ export class UI {
     else if (this.app.input.device !== 'touch') this.root.append(this.prompts([['A', 'Enter', 'Selecionar', () => this.nav('ok')]]));
     this.focus = Math.min(this.focus, this.items.length - 1);
     this.paint();
+    this.app.refreshHud?.();
   }
 
   title(head, text, sub) { head.append(el('h2', '', text), el('p', 'sub', sub)); }
