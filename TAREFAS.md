@@ -1,6 +1,6 @@
 # Tarefas
 
-## Em andamento (ChatGPT, 29/12): integrar sistema de partículas renderizado por GPU em particles.js, com chuva integrada ao clima e presets reutilizáveis. Manter WebGL1/Chrome 85 e limites seguros para celular. Não editar kit.js, props.js, world.js, post.js ou pbr.js.
+## Em andamento (ChatGPT, 29/12): criar material-system.js independente de pbr.js, com presets PBR nativos, cache de texturas e wetness/emissive integrados ao loop. Não editar kit.js, props.js, world.js, post.js ou pbr.js.
 
 ## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
 Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui. O novo particles.js foi liberado pelo dono para esta tarefa.
