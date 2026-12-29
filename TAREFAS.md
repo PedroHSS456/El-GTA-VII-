@@ -1,5 +1,7 @@
 # Tarefas
 
+## Em andamento (ChatGPT, 29/12): SSAO screen-space compatível com WebGL1/Chrome 85. Implementação integrada ao pós-processamento existente, com qualidade e controles; sem temporal fake ou APIs WebGL2.
+
 ## Feito (ChatGPT, 29/12): criado src/material-system.js independente de pbr.js, com 22 presets, cache de texturas, fallback, materiais Standard/Physical e controles globais de wetness/emissive; inicializado no main.js e atualizado no loop. Os presets ainda não foram atribuídos aos meshes: kit.js, props.js e world.js continuam bloqueados e não foram alterados.
 
 ## Feito (ChatGPT, 29/12): arquivos antes bloqueados liberados pelo dono. Integração PBR aplicada aos pools instanciados de veículos e props, preservando cores por instância e mantendo o toggle gráfico PBR funcional. Presets são criados pelo material-system.js e atualizados com chuva/emissive. kit.js e props.js declaram os tipos de preset; world.js aplica e restaura materiais-base nas reconstruções. post.js e pbr.js foram revisados e preservados, sem substituição desnecessária. Build Android v0.1.54 concluído.
