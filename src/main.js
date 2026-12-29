@@ -11,6 +11,7 @@ import { Game, newSave } from './game.js';
 import { Post } from './post.js';
 import { ParticlePresets } from './particles.js';
 import { PBRMaterialSystem } from './material-system.js';
+import { Optimizer } from './optimizer.js';
 
 const SAVE = 'elgta7';
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
@@ -39,6 +40,7 @@ class App {
     this.particles = { rain: ParticlePresets.rain(1200, 24) };
     this.scene.add(this.particles.rain.mesh);
     this.post = new Post(this.renderer);
+    this.optimizer = new Optimizer(this);
     this.reflection = new Reflection();
     this.player = new Player();
     this.audio = new Audio(this.settings.volumes);
@@ -65,6 +67,7 @@ class App {
 
     this.applySettings();
     this.loadWorld();
+    this.optimizer.apply(this.settings.optimization || 'medium');
     this.ui.show('main');
     this.refreshHud();
     requestAnimationFrame((t) => this.frame(t));
@@ -151,7 +154,7 @@ class App {
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100) * (this.optimizer?.scale || 1));
     this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);
     this.post.setSSAOQuality(this.settings.ssao || 'medium');
     this.post.setSSAOIntensity(this.settings.ssaoIntensity ?? 1.0);
@@ -207,6 +210,7 @@ class App {
     }
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
+    this.optimizer?.update(dt);
     const { player: p, input, settings: s } = this;
     input.update(dt);
     const paused = this.ui.open && this.playing;
@@ -238,7 +242,7 @@ class App {
     this.matSys.update(dt);
     // A chuva antiga em linhas fica desligada: o sistema de pontos assume a renderização.
     this.sky.rainMesh.visible = false;
-    this.particles.rain.setSpawnRate(this.sky.rain > 0.02 ? 1200 * this.sky.rain : 0);
+    this.particles.rain.setSpawnRate(this.sky.rain > 0.02 ? 1200 * this.sky.rain * (this.optimizer?.particleScale || 1) : 0);
     this.particles.rain.update(dt, this.camera);
     this.audio.setRain(this.sky.rain); this.audio.night = this.sky.night;
 
