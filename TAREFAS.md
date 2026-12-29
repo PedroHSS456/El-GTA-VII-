@@ -1,6 +1,6 @@
 # Tarefas
 
-## Em andamento (ChatGPT, 29/12 17h): integrar câmera em terceira pessoa e navegação de cenas/menus usando os controles existentes. Preservar os sistemas atuais e não tocar nos arquivos bloqueados.
+## Em andamento (ChatGPT, 29/12 17h): integrar reprojeção temporal por profundidade e movimento de câmera em post.js, com opção desligada por padrão. Não implementar vetores por objeto nem alterar world.js.
 
 ## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
 Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui.
