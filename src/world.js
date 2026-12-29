@@ -9,6 +9,7 @@ import { noiseInject } from './noise.js';
 import { trimMaterial } from './trim.js';
 import { signAtlas, STOP, horizontal } from './signs.js';
 import { hash, hashSeed, noise, rng } from './rng.js';
+import { HydraulicErosion, ErosionPresets } from './hydraulic-erosion.js';
 
 export const SIZE = 48;
 const ROAD = 8, WALK = 2.4;
@@ -74,8 +75,53 @@ export class World {
     this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
     this.beams = new THREE.MeshBasicMaterial({ color: 0xffb060, map: glowDisc(), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.buildPools();
+    this.terrainData = null; this.terrainJob = null; this.startTerrainGeneration();
     this.spawn = { x: (this.coast + 1) * SIZE + 5.2, z: SIZE / 2 };
     this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.seen = new THREE.Matrix4();
+  }
+
+  startTerrainGeneration() {
+    // Mapa pequeno e assíncrono: a cidade não espera a erosão para abrir.
+    const erosion = new HydraulicErosion(128, 128, { seed: this.seed, useWorker: true });
+    this.terrainJob = erosion;
+    erosion.initFractal({ scale: 0.035, amplitude: 1, octaves: 5 });
+    erosion.erode({ ...ErosionPresets.fast, batchSize: 700, thermalIterations: 1 }).then((data) => {
+      if (this.dead || this.terrainJob !== erosion) return;
+      this.terrainData = data;
+      // Reconstrói os blocos existentes usando o novo height/flow map.
+      for (const [key, chunk] of this.chunks) this.drop(key, chunk);
+      this.center = null; this.dirty = true;
+      erosion.dispose(); this.terrainJob = null;
+    }).catch((error) => {
+      console.warn('[World] Erosão procedural indisponível; mantendo terreno-base:', error);
+      erosion.dispose(); if (this.terrainJob === erosion) this.terrainJob = null;
+    });
+  }
+
+  terrainHeight(x, z) {
+    const data = this.terrainData;
+    if (!data) return 0;
+    const w = data.width, h = data.height;
+    const gx = ((Math.floor(x * 0.7) % w) + w) % w;
+    const gy = ((Math.floor(z * 0.7) % h) + h) % h;
+    return (data.heightmap[gy * w + gx] - 0.5) * 2.4;
+  }
+
+  terrainMesh(cx, cz) {
+    const geo = new THREE.PlaneGeometry(SIZE, SIZE, 24, 24);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = cx * SIZE + pos.getX(i) + SIZE / 2;
+      const wz = cz * SIZE + pos.getZ(i) + SIZE / 2;
+      pos.setY(i, this.terrainHeight(wx, wz));
+    }
+    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const material = this.terrainMaterial || (this.terrainMaterial = new THREE.MeshLambertMaterial({ color: 0x82906b }));
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(cx * SIZE + SIZE / 2, 0, cz * SIZE + SIZE / 2);
+    mesh.receiveShadow = true; mesh.frustumCulled = true;
+    return mesh;
   }
 
   // object pooling: um InstancedMesh por tipo de peça, com vagas fixas e reaproveitadas
@@ -190,7 +236,8 @@ export class World {
     if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
     else {
       const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45', porto: '#8f8b86', latino: '#b4aea4', comercio: '#8f8b86', mansoes: '#83a466', industrial: '#8a8d91', parque: '#87a362' }[kind];
-      ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
+      const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind);
+      if (!natural || !this.terrainData) ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
     }
     const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
     if (roadW) this.road(at.at(0, 0, 3), ground.at(0, 0, 3), r, kind, roadN);
@@ -215,6 +262,8 @@ export class World {
     const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true })).filter(Boolean);
     put(b.glow, this.glow); put(g.glow, this.glow); put(b.sign, this.sign); put(g.paint, this.paint, { receive: true });
     const wet = put(b.water, this.water);
+    const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind);
+    if (natural && this.terrainData) group.add(this.terrainMesh(cx, cz));
     group.userData = { detail, lit, facades };
     return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
   }
@@ -502,6 +551,7 @@ export class World {
     this.scene.remove(this.group);
   }
   dispose() {
+    this.terrainJob?.dispose(); this.terrainJob = null; this.terrainMaterial?.dispose();
     for (const [k, c] of this.chunks) this.drop(k, c);
     this.dropPools(); this.dead = true; this.beams.map.dispose();
     this.facade.map.dispose(); this.facade.emissiveMap.dispose();
