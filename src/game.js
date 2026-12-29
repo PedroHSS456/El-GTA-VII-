@@ -36,7 +36,7 @@ export class Game {
   }
 
   dispose() { this.app.scene.remove(this.group); this.hud(false); this.cine(null); this.app.audio.setScore(null); this.app.audio.sources = []; }
-  hud(on) { $('hud').hidden = !on; if (!on) { $('prompt').hidden = true; $('objective').textContent = ''; } }
+  hud(on) { $('hud').hidden = !on; if (!on) { $('action-hint').hidden = true; $('objective').textContent = ''; } }
 
   spawnPerson(look) { const m = person(look); this.group.add(m); return m; }
 
