@@ -84,7 +84,7 @@ export class World {
     const pool = (name, geo, mat, cap, shadow) => {
       const m = new THREE.InstancedMesh(geo, mat, cap);
       m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = shadow;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.baseMaterial = mat; this.group.add(m);
       return (this.pools[name] = m);
     };
     for (const [name, cap] of Object.entries(CAP)) {
@@ -132,13 +132,15 @@ export class World {
     for (const [poolName, pool] of Object.entries(this.pools)) {
       if (poolName.endsWith('*') || poolName.endsWith('~') || poolName === 'light') continue;
       const kind = poolName.replace('^', '');
-      const material = this.materialPresets[kind];
-      if (material) pool.material = material;
+      const material = this.opts.pbr ? this.materialPresets[kind] : null;
+      pool.material = material || pool.userData.baseMaterial;
     }
   }
 
   setPbr(on) {
     this.wantPbr = on;
+    this.opts.pbr = on;
+    this.applyMaterialPresets();
     if (on && !isReady()) return prepare(() => !this.dead && this.wantPbr && this.setPbr(true));
     const next = on ? (this.pbr ||= pbrMaterial()) : this.lambert;
     if (next === this.solid) return;
@@ -153,6 +155,7 @@ export class World {
       this.dropPools(); this.buildPools(); this.center = null;
     }
     this.opts = { ...o }; this.dirty = true;
+    this.applyMaterialPresets();
     for (const c of this.chunks.values()) for (const m of c.group.children) { m.frustumCulled = o.frustum; m.visible = true; }
   }
 
