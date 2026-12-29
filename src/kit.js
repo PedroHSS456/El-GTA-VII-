@@ -1,5 +1,6 @@
 // Peças da cidade: peças repetidas (instanciadas) e prédios modulares. A frente olha para +z.
 import { Builder } from './builder.js';
+import { DETAILED } from './props.js';
 import { STRIP } from './trim.js';
 import { vertical, horizontal } from './signs.js';
 
@@ -32,13 +33,14 @@ function face(b, pts, color, out, glow) {
   for (let i = 1; i < list.length - 1; i++) buf.tri(list[0], list[i], list[i + 1], color);
 }
 
-function wheel(b, x, z) {
-  const side = Math.sign(x), N = 16;
+function wheel(b, x, z, low) {
+  const side = Math.sign(x), N = low ? 9 : 20;
   const at = (a, r, dx) => [x + dx * side, 0.36 + Math.sin(a) * r, z + Math.cos(a) * r];
   const ring = (r0, x0, r1, x1, color, out) => { // anel entre dois raios/profundidades
     for (let i = 0; i < N; i++) { const a = (i / N) * 6.2832, n = ((i + 1) / N) * 6.2832, m = (a + n) / 2; face(b, [at(a, r0, x0), at(n, r0, x0), at(n, r1, x1), at(a, r1, x1)], color, out(m)); }
   };
   const radial = (m) => [0, Math.sin(m), Math.cos(m)], lateral = () => [side, 0, 0];
+  if (low) { ring(0.36, -0.12, 0.36, 0.14, '#17161b', radial); ring(0.36, 0.14, 0.23, 0.14, '#1f1e24', lateral); ring(0.23, 0.14, 0.001, 0.15, '#dfe2e4', lateral); return; }
   ring(0.36, -0.13, 0.36, 0.1, '#17161b', radial); ring(0.36, 0.1, 0.3, 0.15, '#1f1e24', lateral); ring(0.3, 0.15, 0.24, 0.14, '#17161b', lateral);
   ring(0.24, 0.14, 0.21, 0.155, '#dfe2e4', lateral); ring(0.21, 0.155, 0.19, 0.08, '#8a8d91', lateral);
   ring(0.19, 0.08, 0.001, 0.08, '#34353c', lateral); ring(0.36, -0.13, 0.001, -0.13, '#17161b', () => [-side, 0, 0]);
@@ -62,11 +64,11 @@ const SHAPES = {
 };
 const WIDTH = [[-2.25, 0.8], [-2.0, 0.93], [-1.4, 0.98], [-0.6, 0.93], [0.6, 0.93], [1.4, 0.98], [1.9, 0.92], [2.15, 0.83], [2.28, 0.68]];
 
-function car(b, kind) {
+function car(b, kind, low) {
   const { deck, cab } = SHAPES[kind], AXLE = 1.42, ARCH = 0.45;
   const zs = [-2.25, -2.1, 2.1, 2.2, 2.28];
-  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= 8; i++) zs.push(c - Math.cos((i / 8) * Math.PI) * ARCH);
-  for (let z = -2; z <= 2; z += 0.25) zs.push(z);
+  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= (low ? 4 : 10); i++) zs.push(c - Math.cos((i / (low ? 4 : 10)) * Math.PI) * ARCH);
+  for (let z = -2; z <= 2; z += low ? 0.8 : 0.2) zs.push(z);
   zs.sort((x, y) => x - y);
   // seção transversal de cada fatia: fundo (abre o vão da roda), saia, cintura e ombro
   const section = (z) => {
@@ -100,6 +102,7 @@ function car(b, kind) {
     face(b, [pt(r0, s), pt(r1, s), pt(f1, s), pt(f0, s)], GLASS, [s, 0.25, 0]);
     const o = (p) => { const q = pt(p, s); q[0] += s * 0.012; return q; };
     const pillar = (a, c, t) => face(b, [o([a[0] - t, a[1]]), o([c[0] - t, c[1]]), o([c[0] + t, c[1]]), o([a[0] + t, a[1]])], WHITE, [s, 0.25, 0]);
+    if (low) { wheel(b, s * 0.83, -AXLE, true); wheel(b, s * 0.83, AXLE, true); continue; }
     pillar(r0, r1, 0.07); pillar(f0, f1, 0.06); if (kind === 'sedan') pillar([-0.3, 1], [-0.3, 1.5], 0.06);
     pillar([r1[0], r1[1] - 0.05], [f1[0], f1[1] - 0.05], 0.03);
     face(b, [o([r1[0], r1[1] - 0.06]), o([f1[0], f1[1] - 0.06]), o(f1), o(r1)], WHITE, [s, 0.25, 0]);
@@ -110,6 +113,16 @@ function car(b, kind) {
   }
   if (kind === 'truck') { for (const x of [-0.86, 0.86]) b.box(x, 0.98, -1.28, 0.12, 0.28, 1.9, WHITE); b.box(0, 0.98, -2.19, 1.7, 0.28, 0.1, WHITE); }
   if (kind === 'sport') { b.box(0, 1.1, -2.05, 1.7, 0.05, 0.28, DARK); for (const x of [-0.6, 0.6]) b.box(x, 0.94, -2.05, 0.06, 0.18, 0.1, DARK); }
+  if (!low) { // limpadores, frisos, antena, retrovisor com espelho, escapamento duplo e setas
+    for (const x of [-0.35, 0.3]) b.line(x, f0[1] + 0.03, f0[0] - 0.02, x + 0.45, f0[1] + 0.1, f0[0] - 0.12, DARK, 0.012);
+    for (const s of [-1, 1]) {
+      b.box(s * 0.975, 0.56, 0, 0.025, 0.05, 1.9, DARK); b.box(s * 1.04, lerp(deck, 0.8), 0.755, 0.17, 0.09, 0.012, '#aee0f2');
+      b.box(s * 0.74, lerp(deck, 2.15) - 0.18, 2.24, 0.14, 0.07, 0.05, '#ffb52e', { glow: true });
+      for (const c of [-AXLE, AXLE]) for (let i = 0; i < 10; i++) { const q = (k) => [s * (lerp(WIDTH, c - Math.cos((k / 10) * Math.PI) * ARCH) + 0.012), 0.36 + Math.sin((k / 10) * Math.PI) * ARCH, c - Math.cos((k / 10) * Math.PI) * ARCH]; const o = (p) => [p[0], p[1] + 0.05, p[2]]; face(b, [q(i), q(i + 1), o(q(i + 1)), o(q(i))], DARK, [s, 0, 0]); }
+    }
+    b.line(0.5, lerp(deck, -1.9), -1.9, 0.5, lerp(deck, -1.9) + 0.55, -2.0, DARK, 0.008);
+    b.cyl(0.5, 0.26, -2.24, 0.06, 0.06, 0.07, '#8a8d91', 10);
+  }
   const nose = lerp(deck, 2.2) - 0.2, tail = lerp(deck, -2.2) - 0.2;
   b.box(0, nose - 0.04, 2.29, 0.62, 0.17, 0.03, '#17161b'); for (let i = 0; i < 3; i++) b.box(0, nose - 0.01 + i * 0.05, 2.31, 0.56, 0.012, 0.01, '#8a8d91');
   for (const x of [-0.5, 0.5]) { b.box(x, nose, 2.28, 0.3, 0.11, 0.05, '#fff3c4', { glow: true }); b.box(x, tail, -2.26, 0.42, 0.1, 0.05, '#ff2a2a', { glow: true }); }
@@ -150,10 +163,32 @@ export const PROTOS = {
     for (let i = 0; i < 8; i++) { const p = (a, r, y) => b.p(Math.cos(a) * r, y, Math.sin(a) * r), a = i * 0.785; b.solid.tri(p(a + 0.785, 1.4, 1.75), p(a, 1.4, 1.75), p(0, 0, 2.35), i % 2 ? '#f4f4f2' : '#d9534f'); b.solid.tri(p(a, 1.4, 1.75), p(a + 0.785, 1.4, 1.75), p(0, 0, 2.3), '#c4332b'); }
     b.box(0.9, 0.12, 0.5, 0.7, 0.1, 1.8, '#27b4c9');
   },
-  sedan: (b) => car(b, 'sedan'), sport: (b) => car(b, 'sport'), truck: (b) => car(b, 'truck'),
+  sedan: (b) => car(b, 'sedan', true), sport: (b) => car(b, 'sport', true), truck: (b) => car(b, 'truck', true),
 };
 
-export function buildProto(name) { const b = new Builder(); PROTOS[name](b); return b; }
+const CARS = { sedan: (b) => car(b, 'sedan'), sport: (b) => car(b, 'sport'), truck: (b) => car(b, 'truck') };
+export function buildProto(name, near = true) { const b = new Builder(); ((near && (DETAILED[name] || CARS[name])) || PROTOS[name])(b); return b; }
+
+// sacada com laje, grade de balaústres e corrimão
+function balcony(n, x, y, z, w) {
+  n.box(x, y, z + 0.4, w, 0.14, 0.8, '#f6f2ea'); n.box(x, y + 1.02, z + 0.77, w, 0.06, 0.07, DARK);
+  for (let i = 0; i <= w / 0.22; i++) n.box(x - w / 2 + 0.04 + i * 0.22, y + 0.14, z + 0.77, 0.03, 0.9, 0.03, DARK);
+  for (const sx of [-w / 2 + 0.03, w / 2 - 0.03]) n.box(x + sx, y + 1.02, z + 0.4, 0.06, 0.06, 0.8, DARK);
+  n.box(x + w / 2 - 0.3, y + 0.14, z + 0.35, 0.3, 0.26, 0.3, '#b05c42'); n.box(x + w / 2 - 0.3, y + 0.4, z + 0.35, 0.42, 0.3, 0.42, '#3f8a55');
+}
+// ar-condicionado de parede, voltado para +x
+function aircon(n, x, y, z) {
+  n.box(x + 0.17, y, z, 0.34, 0.5, 0.8, '#c8c6c0'); n.box(x + 0.35, y + 0.08, z - 0.12, 0.02, 0.34, 0.4, '#5d6167');
+  for (let i = 0; i < 5; i++) n.box(x + 0.365, y + 0.09 + i * 0.07, z - 0.12, 0.01, 0.015, 0.4, '#c8c6c0');
+  n.box(x + 0.1, y - 0.06, z, 0.2, 0.06, 0.6, '#6e6a64'); n.box(x + 0.03, y - 0.9, z + 0.3, 0.04, 0.9, 0.04, '#6e6a64');
+}
+// vitrine e porta de vidro com moldura
+function entrance(n, z) {
+  for (const x of [-0.72, 0, 0.72]) n.box(x, 0, z + 0.08, 0.07, 2.5, 0.1, '#dfe2e4');
+  n.box(0, 2.45, z + 0.08, 1.5, 0.09, 0.12, '#dfe2e4'); n.box(0, 0.02, z + 0.35, 1.7, 0.08, 0.7, '#b4aea4');
+  for (const x of [-0.1, 0.1]) n.box(x, 0.95, z + 0.16, 0.035, 0.45, 0.05, '#d8c27a');
+  for (const x of [-1.25, 1.25]) { n.box(x, 0, z + 0.45, 0.5, 0.45, 0.5, '#b05c42'); n.cyl(x, 0.45, z + 0.45, 0.2, 0.34, 0.35, '#2f6b4a', 9); n.cyl(x, 0.8, z + 0.45, 0.34, 0.05, 0.45, '#3f8a55', 9); }
+}
 
 // ---------- prédios modulares: base + andares repetidos + coroamento ----------
 export function tower(b, r, w, d, floors, style, color, cell) {
@@ -179,7 +214,20 @@ export function tower(b, r, w, d, floors, style, color, cell) {
   // caixa d'água e cano de descida
   b.cyl(cw / 4, y + 2.3, cd / 5, 1, 1, 1.5, '#8b6f57', 12); b.cyl(cw / 4, y + 3.8, cd / 5, 1.08, 0.08, 0.6, '#5a3e3a', 12);
   for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) b.box(cw / 4 + x, y + 1.4, cd / 5 + z, 0.1, 0.9, 0.1, DARK);
-  b.fine().box(w / 2 + 0.12, 0, -d / 2 + 0.5, 0.16, 3.8, 0.16, '#6e6a64');
+  const n = b.fine();
+  n.box(w / 2 + 0.12, 0, -d / 2 + 0.5, 0.16, 3.8, 0.16, '#6e6a64');
+  entrance(n, d / 2);
+  const low = Math.min(floors, Math.floor(floors * 0.7) || 1); // andares antes do recuo
+  for (let f = 0; f < low; f++) {
+    const fy = 4 + f * fh;
+    n.box(0, fy - 0.08, 0, w + 0.24, 0.16, d + 0.24, '#f6f2ea'); // cornija
+    if (style !== 'glass' && f % 2 === 0) for (const x of [-w / 4, w / 4]) if (style !== 'deco' || Math.abs(x) > 1.6) balcony(n, x, fy + 0.05, d / 2, Math.min(2.4, w / 3));
+    if ((f * 7 + Math.round(w)) % 3 === 0) aircon(n, w / 2, fy + 0.7, ((f % 3) - 1) * d * 0.22);
+  }
+  // telhado: ventiladores, dutos e antena
+  for (const x of [-0.45, 0.45]) n.cyl(-cw / 4 + x, y + 2.4, -cd / 6, 0.34, 0.34, 0.1, '#5d6167', 12);
+  n.box(0, y + 1.5, cd / 4, cw * 0.5, 0.22, 0.22, '#9aa3a8'); n.box(cw * 0.25, y + 1.5, cd / 4 - 0.6, 0.22, 0.22, 1.3, '#9aa3a8');
+  n.box(-cw / 3, y + 1.4, cd / 4, 0.05, 2, 0.05, DARK); for (let i = 0; i < 3; i++) n.box(-cw / 3, y + 2.6 + i * 0.3, cd / 4, 0.8 - i * 0.18, 0.03, 0.03, DARK);
   if (style === 'deco') {
     b.box(0, 3.8, d / 2 + 0.2, 0.8, y - 1.2, 0.45, '#f6f2ea');
     for (const x of [-0.46, 0.46]) b.box(x, 4, d / 2 + 0.42, 0.08, y - 1.6, 0.06, neon, { glow: true });
@@ -196,12 +244,25 @@ export function house(b, r, w, d, cell) {
   const floors = r.chance(0.4) ? 2 : 1, h = floors * 2.9, color = r.pick(PASTEL);
   for (let f = 0; f < floors; f++) b.band(0, f * 2.9, 0, w, 2.9, d, STRIP.home, color, cell);
   b.collide(0, 0, 0, w, h, d);
-  b.roof(0, h, 0, w + 0.9, r.range(1, 1.7), d + 0.9, r.pick(['#7a4b3a', '#5a3e3a', '#44484f', '#3d4a5c']), color);
+  const rise = r.range(1, 1.7), tile = r.pick(['#7a4b3a', '#5a3e3a', '#44484f', '#3d4a5c']), half = (d + 0.9) / 2;
+  b.roof(0, h, 0, w + 0.9, rise, d + 0.9, tile, color);
+  const top = b.fine(); // fiadas de telha, cumeeira, calha e cano
+  for (let i = 1; i < 8; i++) for (const s of [-1, 1]) top.box(0, h + rise * (1 - i / 8), s * half * (i / 8), w + 0.94, 0.05, 0.09, tile);
+  top.box(0, h + rise - 0.03, 0, w + 1, 0.12, 0.24, '#4c3a30');
+  for (const s of [-1, 1]) top.box(0, h - 0.1, s * (half + 0.04), w + 1, 0.11, 0.13, '#dfe2e4');
+  top.box(w / 2 + 0.1, 0, -d / 2 + 0.2, 0.1, h, 0.1, '#dfe2e4');
+  aircon(top, w / 2, 0.9, d / 6);
   b.box(-w / 2 + 1.3, 0, d / 2 + 0.02, 1.2, 2.2, 0.1, '#6e4b37');
   const near = b.fine();
   near.box(-w / 2 + 1.72, 1.05, d / 2 + 0.1, 0.08, 0.08, 0.08, '#ffd24a'); near.box(-w / 2 + 1.3, 0, d / 2 + 0.55, 1.8, 0.16, 0.9, '#b4aea4');
   for (const x of [-w / 2 + 0.4, -w / 2 + 2.2]) near.box(x, 0, d / 2 + 1.1, 0.12, 2.35, 0.12, '#f6f2ea');
   for (let f = 0; f < floors; f++) for (let x = 0.2; x < w / 2; x += 2) { const y = f * 2.9 + 0.75; near.box(x, y, d / 2 + 0.1, 1.3, 0.09, 0.22, '#f6f2ea'); near.box(x, y + 1.45, d / 2 + 0.08, 1.3, 0.1, 0.18, '#f6f2ea'); for (const sx of [-0.74, 0.74]) near.box(x + sx, y + 0.09, d / 2 + 0.05, 0.18, 1.36, 0.08, '#3d4a5c'); }
+  for (let f = 0; f < floors; f++) for (let x = 0.2; x < w / 2; x += 2) { // floreiras
+    near.box(x, f * 2.9 + 0.5, d / 2 + 0.22, 1.2, 0.2, 0.24, '#6e4b37');
+    for (let i = 0; i < 5; i++) { near.box(x - 0.48 + i * 0.24, f * 2.9 + 0.7, d / 2 + 0.22, 0.2, 0.12, 0.18, '#3f8a55'); near.box(x - 0.48 + i * 0.24, f * 2.9 + 0.82, d / 2 + 0.24, 0.07, 0.07, 0.07, ['#ff5c8a', '#ffd24a', '#f4f4f2'][i % 3]); }
+  }
+  for (const y of [0.35, 1.25]) near.box(-w / 2 + 1.3, y, d / 2 + 0.085, 0.85, 0.65, 0.02, '#5a3e3a'); // almofadas da porta
+  near.box(-w / 2 + 2.6, 0, d / 2 + 1.5, 0.08, 0.95, 0.08, DARK); near.box(-w / 2 + 2.6, 0.95, d / 2 + 1.5, 0.34, 0.26, 0.44, '#3d4a5c'); near.box(-w / 2 + 2.79, 1.08, d / 2 + 1.5, 0.03, 0.24, 0.06, '#d9534f');
   near.box(w / 4, h, -d / 5, 0.6, 1.9, 0.6, '#8b5a48'); near.box(w / 4, h + 1.9, -d / 5, 0.76, 0.14, 0.76, '#4c3a30');
   for (const x of [-w / 2, w / 2]) near.box(x, h - 0.1, d / 2 + 0.45, 0.12, 0.12, 0.9, '#6e6a64');
   b.box(-w / 2 + 1.3, 2.35, d / 2 + 0.6, 2, 0.12, 1.2, '#f6f2ea');
@@ -217,4 +278,12 @@ export function shack(b, r, cell) {
   b.roof(0, 3.06, 0, w + 0.7, 0.8, d + 0.9, '#8a4f32', color);
   b.box(0, 0.76, d / 2 + 0.02, 1, 1.9, 0.08, '#4c3a30');
   b.box(1.4, 1.6, d / 2 + 0.04, 0.9, 0.7, 0.05, '#ffcf8a', { glow: true });
+  const n = b.fine(); // chapa ondulada, moldura, guarda-corpo, tambor e balde
+  for (let x = -w / 2 + 0.15; x < w / 2; x += 0.3) if (Math.abs(x) > 0.55 && Math.abs(x - 1.4) > 0.55) n.box(x, 0.78, d / 2 + 0.03, 0.09, 2.26, 0.05, color);
+  for (let z = -d / 2 + 0.15; z < d / 2; z += 0.3) for (const s of [-1, 1]) n.box(s * (w / 2 + 0.02), 0.78, z, 0.05, 2.26, 0.09, color);
+  for (const y of [1.55, 1.95, 2.3]) n.box(1.4, y, d / 2 + 0.08, 1.02, 0.06, 0.06, TRUNK); for (const x of [0.92, 1.4, 1.88]) n.box(x, 1.55, d / 2 + 0.08, 0.06, 0.81, 0.06, TRUNK);
+  for (let x = 0.9; x <= w / 2; x += 0.55) n.box(x, 0.76, d / 2 + 1.1, 0.08, 0.9, 0.08, TRUNK); n.box((0.9 + w / 2) / 2, 1.66, d / 2 + 1.1, w / 2 - 0.8, 0.08, 0.1, TRUNK);
+  n.cyl(-w / 2 + 0.5, 0.76, d / 2 + 0.6, 0.32, 0.32, 0.9, '#4f6f73', 14); for (const y of [1.0, 1.4]) n.cyl(-w / 2 + 0.5, y, d / 2 + 0.6, 0.34, 0.34, 0.05, '#34353c', 14);
+  n.cyl(-0.85, 0.76, d / 2 + 0.35, 0.15, 0.2, 0.32, '#9aa3a8', 12);
+  for (let i = 0; i < 4; i++) n.box(0, 0.45 - i * 0.14, d / 2 + 1.35 + i * 0.22, 1.1, 0.1, 0.24, '#8a6a4c');
 }

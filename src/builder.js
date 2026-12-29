@@ -108,6 +108,22 @@ export class Builder {
       for (const j of [0, 1, 2, 0, 2, 3]) this.beams.vert(v[j][0], n, v[j][1]);
     }
   }
+  // qualquer geometria do three (normais suaves); `two` desenha os dois lados
+  shape(g, color, options) {
+    const opt = options || {};
+    const buf = opt.glow ? this.glow : this.solid, k = rgb(color), layer = LAYER_OF.get(color) || 0, o = this.p(0, 0, 0);
+    const P = g.attributes.position, N = g.attributes.normal, I = g.index, n = I ? I.count : P.count;
+    const put = (i, s) => {
+      const j = I ? I.getX(i) : i, p = this.p(P.getX(j), P.getY(j), P.getZ(j)), m = this.p(N.getX(j), N.getY(j), N.getZ(j));
+      buf.pos.push(p[0], p[1], p[2]); buf.nor.push((m[0] - o[0]) * s, (m[1] - o[1]) * s, (m[2] - o[2]) * s);
+      buf.col.push(k[0], k[1], k[2]); buf.layer.push(layer);
+    };
+    for (let i = 0; i < n; i += 3) {
+      put(i, 1); put(i + 1, 1); put(i + 2, 1);
+      if (opt.two) { put(i + 2, -1); put(i + 1, -1); put(i, -1); }
+    }
+    g.dispose();
+  }
   // x,z = centro; y = base
   box(x, y, z, w, h, d, color, opt = {}) {
     const buf = opt.glow ? this.glow : this.solid;

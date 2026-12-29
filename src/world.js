@@ -13,6 +13,8 @@ export const SIZE = 48;
 const ROAD = 8, WALK = 2.4;
 export const DISTRICT_NAMES = { mar: 'Mar', praia: 'Praia', orla: 'Orla', centro: 'Centro', suburbio: 'Subúrbio', pantano: 'Pântano', porto: 'Porto Brandt', latino: 'La Palmita', comercio: 'Zona Comercial', mansoes: 'Colina das Palmas', industrial: 'Distrito Industrial', parque: 'Parque' };
 const CAP = { palm: 900, tree: 500, mangrove: 500, bush: 800, grass: 2600, lamp: 400, hydrant: 150, bench: 150, dumpster: 120, umbrella: 200, sedan: 140, sport: 100, truck: 80 };
+// quantos usam o modelo detalhado e até que distância
+const NEAR = { palm: [24, 30], tree: [16, 24], mangrove: [20, 22], bush: [40, 18], grass: [200, 14], lamp: [20, 30], hydrant: [12, 22], bench: [12, 22], dumpster: [10, 24], umbrella: [24, 28], sedan: [14, 30], sport: [10, 30], truck: [8, 30] };
 // até onde cada peça aparece quando o nível de detalhe está ligado
 const REACH = { grass: 34, hydrant: 60, bench: 70, dumpster: 70, bush: 90, umbrella: 110 };
 const IMPOSTOR = { palm: [6.6, 9.6], tree: [4.8, 4.6], mangrove: [4.4, 4] };
@@ -85,9 +87,14 @@ export class World {
       return (this.pools[name] = m);
     };
     for (const [name, cap] of Object.entries(CAP)) {
-      const b = K.buildProto(name), solid = b.solid.geometry(this.opts.quant), glow = b.glow.geometry(this.opts.quant);
+      const b = K.buildProto(name, false), solid = b.solid.geometry(this.opts.quant), glow = b.glow.geometry(this.opts.quant);
       pool(name, solid, this.plain, cap, name !== 'grass');
       if (glow) pool(name + '*', glow, this.glow, cap, false);
+      // versão detalhada, só para o que está perto
+      const hi = K.buildProto(name), [n, ] = NEAR[name];
+      pool(name + '^', hi.solid.geometry(this.opts.quant), this.plain, n, name !== 'grass');
+      const hiGlow = hi.glow.geometry(this.opts.quant);
+      if (hiGlow) pool(name + '^*', hiGlow, this.glow, n, false);
       if (name in IMPOSTOR) {
         const [w, h] = IMPOSTOR[name], quad = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0);
         pool(name + '~', quad, billboard(impostorTexture(name)), cap, false);
@@ -95,7 +102,7 @@ export class World {
     }
     pool('light', new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), this.beams, CAP.lamp, false);
     const white = new THREE.Color(1, 1, 1);
-    for (const n of ['sedan', 'sport', 'truck']) for (let i = 0; i < CAP[n]; i++) this.pools[n].setColorAt(i, white);
+    for (const n of ['sedan', 'sport', 'truck', 'sedan^', 'sport^', 'truck^']) for (let i = 0; i < this.pools[n].instanceMatrix.count; i++) this.pools[n].setColorAt(i, white);
   }
 
   setPbr(on) {
@@ -377,6 +384,7 @@ export class World {
       let name = it.type;
       const far = d > swap && name in IMPOSTOR;
       if (far) name += '~';
+      else if (NEAR[name] && d < NEAR[name][1] * k && (count[name + '^'] || 0) < NEAR[name][0]) name += '^';
       const pool = this.pools[name], n = count[name] || 0;
       if (n >= pool.instanceMatrix.count) continue;
       mat.compose(pos.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), sc.setScalar(it.s));

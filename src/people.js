@@ -1,30 +1,97 @@
-// Pessoas: modelo articulado com poucas peças e geometrias compartilhadas.
+// Pessoas articuladas: joelhos e cotovelos dobram; cada parte é uma única malha lisa.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const geo = {
-  head: new THREE.SphereGeometry(0.15, 10, 8), hair: new THREE.SphereGeometry(0.165, 10, 6, 0, 6.29, 0, 1.75),
-  torso: new THREE.CylinderGeometry(0.23, 0.17, 0.6, 8).scale(1, 1, 0.65), hips: new THREE.CylinderGeometry(0.17, 0.18, 0.18, 8).scale(1, 1, 0.7),
-  leg: new THREE.CylinderGeometry(0.085, 0.065, 0.82, 6).translate(0, -0.41, 0), shoe: new THREE.BoxGeometry(0.14, 0.09, 0.27).translate(0, -0.85, 0.05),
-  arm: new THREE.CylinderGeometry(0.065, 0.05, 0.58, 6).translate(0, -0.29, 0), hand: new THREE.SphereGeometry(0.058, 6, 5).translate(0, -0.62, 0),
-  nose: new THREE.BoxGeometry(0.035, 0.05, 0.05), eye: new THREE.BoxGeometry(0.028, 0.022, 0.02), neck: new THREE.CylinderGeometry(0.06, 0.06, 0.09, 6),
-};
-const mats = new Map();
-const mat = (c) => mats.get(c) || mats.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
+const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+const cache = new Map();
 
-export function person([shirt, pants, skin, hair]) {
+function paint(g, hex) {
+  const c = new THREE.Color(hex), n = g.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.deleteAttribute('uv');
+  return g.index ? g.toNonIndexed() : g;
+}
+const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) => new THREE.SphereGeometry(r, seg, Math.max(6, seg - 4)).scale(sx, sy, sz).translate(x, y, z);
+const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+// perfil torneado: [raio, altura] de baixo para cima
+const lathe = (pts, flat = 1, seg = 14) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).scale(1, 1, flat);
+
+function build([shirt, pants, skin, hair], style, woman) {
+  const merge = (list) => mergeGeometries(list.map(([g, c]) => paint(g, c)));
+  const dark = '#2b2a33', lip = '#a9605a', shoe = style % 2 ? '#f4f4f2' : '#2b2a33';
+  const sleeve = style % 3 === 0 ? shirt : skin; // manga longa ou curta
+
+  const torso = [
+    [lathe(woman ? [[0.155, 0.9], [0.128, 1.03], [0.155, 1.17], [0.19, 1.29], [0.182, 1.38], [0.162, 1.43], [0.11, 1.47], [0.055, 1.495]] : [[0.16, 0.9], [0.156, 1.03], [0.188, 1.19], [0.222, 1.32], [0.22, 1.39], [0.195, 1.44], [0.13, 1.48], [0.06, 1.505]], 0.64), shirt],
+    [lathe([[0.001, 0.8], [0.12, 0.82], [woman ? 0.185 : 0.168, 0.9], [woman ? 0.163 : 0.162, 0.99], [0.001, 0.99]], 0.7), pants],
+    [lathe([[0.164, 0.955], [0.166, 1.0]], 0.72), dark], // cinto
+    [box(0.045, 0.035, 0.02, 0, 0.977, 0.118), '#d8c27a'],
+    [lathe([[0.058, 1.45], [0.052, 1.57]], 1), skin],
+    [new THREE.TorusGeometry(0.066, 0.016, 5, 14).rotateX(Math.PI / 2).translate(0, 1.485, 0), style % 3 === 1 ? '#f4f4f2' : shirt],
+    // cabeça e rosto
+    [ball(0.125, 0, 1.69, 0, 0.94, 1.1, 1, 18), skin],
+    [ball(0.07, 0, 1.62, 0.04, 1.15, 0.75, 1), skin], // queixo
+    [new THREE.ConeGeometry(0.02, 0.065, 6).rotateX(-0.25).translate(0, 1.678, 0.128), skin],
+    [ball(0.028, 0, 1.63, 0.108, 1.2, 0.34, 0.5, 8), lip],
+  ];
+  for (const s of [-1, 1]) {
+    torso.push([ball(0.021, s * 0.045, 1.71, 0.109, 1.2, 0.75, 0.6, 8), '#f4f4f2'], [ball(0.01, s * 0.045, 1.71, 0.123, 1, 1, 0.7, 8), '#2a1d18']);
+    torso.push([box(0.05, 0.011, 0.018, s * 0.046, 1.737, 0.117), hair], [ball(0.03, s * 0.117, 1.69, -0.005, 0.45, 1, 0.75, 8), skin]);
+  }
+  if (style % 3 === 1) for (let i = 0; i < 4; i++) torso.push([ball(0.009, 0, 1.4 - i * 0.09, (woman ? 0.12 : 0.148) - i * 0.011, 1, 1, 1, 6), '#f4f4f2']);
+  if (style % 3 === 2) torso.push([box(0.13, 0.09, 0.012, 0, 1.3, woman ? 0.125 : 0.147), pants]);
+  // cabelo
+  const cap = () => new THREE.SphereGeometry(0.134, 18, 10, 0, 6.29, 0, 1.55).scale(0.96, 1.08, 1.04).rotateX(-0.42).translate(0, 1.705, -0.008);
+  const hat = style % 7 === 3;
+  torso.push([cap(), hat ? shirt : hair]);
+  if (hat) torso.push([box(0.17, 0.018, 0.11, 0, 1.768, 0.15), shirt]);
+  if (woman) {
+    torso.push([ball(0.125, 0, 1.64, -0.055, 1.08, 1.25, 0.7), hair]);
+    if (style % 2) torso.push([ball(0.065, 0, 1.55, -0.14, 0.8, 1.7, 0.8), hair]);
+    for (const s of [-1, 1]) torso.push([ball(0.008, s * 0.128, 1.655, 0.01, 1, 1, 1, 6), '#d8c27a']);
+  } else if (style % 5 === 2) torso.push([ball(0.075, 0, 1.615, 0.048, 1.15, 0.7, 0.9), hair]);
+  else if (style % 5 === 4) torso.push([ball(0.075, 0, 1.815, 0.01, 1.15, 0.6, 1.2), hair]);
+
+  const thigh = [[lathe([[0.062, -0.45], [0.072, -0.3], [0.095, -0.06], [0.08, 0.03]]), pants], [ball(0.064, 0, -0.43, 0), pants]];
+  const short = woman && style % 4 === 0;
+  const shin = [
+    [lathe([[0.042, -0.42], [0.05, -0.34], [0.068, -0.14], [0.06, 0.01]]), short ? skin : pants],
+    [ball(0.062, 0, -0.415, 0.035, 0.95, 0.72, 1.75), shoe], [new THREE.CylinderGeometry(0.061, 0.061, 0.026, 14).scale(1, 1, 1.78).translate(0, -0.452, 0.035), shoe === dark ? '#17161b' : '#b9b3a8'],
+  ];
+  for (let i = 0; i < 3; i++) shin.push([box(0.06, 0.008, 0.012, 0, -0.372 - i * 0.008, 0.08 + i * 0.025), shoe === dark ? '#8a8d91' : dark]);
+  const upper = [[lathe([[0.042, -0.3], [0.05, -0.18], [0.06, -0.04], [0.048, 0.02], [0.001, 0.045]]), shirt], [ball(0.043, 0, -0.29, 0), sleeve]];
+  const lower = [[lathe([[0.028, -0.27], [0.036, -0.18], [0.043, 0]]), sleeve], [ball(0.036, 0, -0.32, 0.005, 0.75, 1.3, 1), skin]];
+  const thumb = [ball(0.016, 0, -0.3, 0.034, 1, 1.7, 1, 6), skin];
+  lower.push(thumb);
+  for (let i = 0; i < 4; i++) lower.push([ball(0.011, 0, -0.372, -0.022 + i * 0.015, 1.1, 1.9, 0.9, 6), skin]);
+  if (style % 4 === 1) lower.push([lathe([[0.033, -0.25], [0.033, -0.22]]), dark]); // relógio
+
+  return { torso: merge(torso), thigh: merge(thigh), shin: merge(shin), upper: merge(upper), lower: merge(lower) };
+}
+
+export function person(look) {
+  let h = 0; for (const ch of look.join('')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const woman = h % 2 === 1, key = look.join();
+  const parts = cache.get(key) || cache.set(key, build(look, h >>> 3, woman)).get(key);
   const g = new THREE.Group();
-  const add = (parent, k, c, x, y, z) => { const m = new THREE.Mesh(geo[k], mat(c)); m.position.set(x, y, z); parent.add(m); return m; };
-  const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
-  add(g, 'torso', shirt, 0, 1.2, 0); add(g, 'hips', pants, 0, 0.93, 0); add(g, 'neck', skin, 0, 1.53, 0);
-  add(g, 'head', skin, 0, 1.68, 0); add(g, 'hair', hair, 0, 1.7, -0.012).rotation.x = -0.35; add(g, 'nose', skin, 0, 1.66, 0.155);
-  for (const x of [-0.055, 0.055]) add(g, 'eye', '#1d1c22', x, 1.71, 0.142);
-  const legs = [-0.1, 0.1].map((x) => { const p = limb(x, 0.9); add(p, 'leg', pants, 0, 0, 0); add(p, 'shoe', '#2b2a33', 0, 0, 0); return p; });
-  const arms = [-0.29, 0.29].map((x) => { const p = limb(x, 1.45); add(p, 'arm', shirt, 0, 0, 0); add(p, 'hand', skin, 0, 0, 0); p.rotation.z = x * 0.3; return p; });
-  g.traverse((o) => { o.castShadow = false; });
-  g.userData.walk = (phase, amount) => {
-    const s = Math.sin(phase) * 0.6 * amount;
-    legs[0].rotation.x = s; legs[1].rotation.x = -s; arms[0].rotation.x = -s * 0.8; arms[1].rotation.x = s * 0.8;
+  const add = (parent, geometry, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); parent.add(m); return m; };
+  add(g, parts.torso);
+  const limb = (first, second, x, y, len) => {
+    const top = add(g, first, x, y), joint = add(top, second, 0, len, 0);
+    return [top, joint];
   };
+  const legs = [-0.095, 0.095].map((x) => limb(parts.thigh, parts.shin, x, 0.9, -0.43));
+  const shoulder = woman ? 0.198 : 0.238;
+  const arms = [-shoulder, shoulder].map((x) => limb(parts.upper, parts.lower, x, 1.41, -0.29));
+  arms.forEach(([a], i) => { a.rotation.z = (i ? 1 : -1) * 0.1; });
+  g.scale.setScalar(woman ? 0.965 : 1.0 + ((h >>> 9) % 5) * 0.008);
+  g.userData.walk = (phase, amount) => {
+    const s = Math.sin(phase), c = Math.cos(phase);
+    legs.forEach(([hip, knee], i) => { const d = i ? -1 : 1; hip.rotation.x = s * d * 0.55 * amount; knee.rotation.x = Math.max(0, c * d) * 0.9 * amount; });
+    arms.forEach(([sh, el], i) => { const d = i ? 1 : -1; sh.rotation.x = s * d * 0.45 * amount; el.rotation.x = -0.12 - (0.25 + s * d * -0.2) * amount; });
+  };
+  g.userData.walk(0, 0);
   return g;
 }
 
