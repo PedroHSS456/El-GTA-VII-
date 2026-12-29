@@ -1,5 +1,6 @@
 // Texturas PBR geradas no aparelho: relevo (normal), rugosidade e variação de cor.
 // O tipo de cada superfície vem da própria cor da peça; a projeção é pela posição no mundo.
+import { wetInject } from './wet.js';
 import * as THREE from 'three';
 import { noise } from './rng.js';
 
@@ -111,6 +112,7 @@ export function pbrMaterial() {
           outgoingLight += mix(skyLow, skyTop, saturate(rv.y)) * gloss * fres;
         }
         #include <opaque_fragment>`);
+    wetInject(s);
   };
   return m;
 }

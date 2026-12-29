@@ -99,7 +99,7 @@ export class Post {
 
     // separa só o que brilha, em baixa resolução
     if (fx.bloom) {
-      this.bright.uniforms.limit.value = 1.15 - sky.night * 0.75;
+      this.bright.uniforms.limit.value = 1.15 - sky.lamps * 0.4;
       this.draw(this.bright, this.light);
       this.gauss(this.light, this.b, this.a);
       this.gauss(this.a, this.d, this.c);
@@ -116,7 +116,7 @@ export class Post {
     const night = sky.night, warm = sky.golden;
     u.sunColor.value.copy(sky.sun.color);
     u.fxaa.value = fx.aa === 1 ? 1 : 0;
-    u.bloom.value = fx.bloom ? 0.22 + night * 0.4 : 0;
+    u.bloom.value = fx.bloom ? 0.18 + sky.lamps * 0.14 : 0;
     u.grade.value = fx.grading ? 1 : 0;
     u.sat.value = 1.08 + warm * 0.12 - sky.rain * 0.25;
     // sombras azul-petróleo e luzes quentes: o "filme" do jogo

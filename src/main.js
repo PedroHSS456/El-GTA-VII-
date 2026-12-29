@@ -6,15 +6,16 @@ import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { UI, DEFAULTS } from './ui.js';
 import { hash } from './rng.js';
+import { Reflection } from './wet.js';
 import { Post } from './post.js';
 
 const SAVE = 'elgta7';
 // otimização: só muda o custo interno, nunca desliga um efeito que você ligou
 const OPT = [
-  { scale: 1, shadow: 1536, grass: 40, rich: Infinity, rain: 1 },
-  { scale: 0.95, shadow: 1024, grass: 34, rich: 110, rain: 0.8 },
-  { scale: 0.87, shadow: 768, grass: 24, rich: 60, rain: 0.6 },
-  { scale: 0.76, shadow: 512, grass: 14, rich: 28, rain: 0.4 },
+  { scale: 1, shadow: 1536, mirror: 0.5, grass: 40, rich: Infinity, rain: 1 },
+  { scale: 0.95, shadow: 1024, mirror: 0.4, grass: 34, rich: 110, rain: 0.8 },
+  { scale: 0.87, shadow: 768, mirror: 0.33, grass: 24, rich: 60, rain: 0.6 },
+  { scale: 0.76, shadow: 512, mirror: 0.25, grass: 14, rich: 28, rain: 0.4 },
 ];
 const FIXED_HOURS = { manha: 7.5, tarde: 13, poente: 17.6, noite: 22 };
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,7 @@ class App {
     this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
-    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: false, blur: false });
+    if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: false, blur: false, reflect: false });
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
@@ -36,6 +37,7 @@ class App {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
     this.sky = new Sky(this.scene);
     this.post = new Post(this.renderer);
+    this.reflection = new Reflection();
     this.player = new Player();
     this.audio = new Audio(this.settings.volumes);
     this.audio.onSong = (song) => !this.ui?.open && this.toast(song.name, `♪ ${song.jp}`);
@@ -78,6 +80,7 @@ class App {
 
   loadWorld(w) {
     this.world?.dispose();
+    this.sky.wet = null;
     this.world = new World(this.scene, w.seed);
     this.world.radius = this.settings.view;
     this.world.setPbr(this.settings.pbr);
@@ -236,6 +239,11 @@ class App {
     this.yaw0 = r.y; this.pitch0 = r.x;
     const clamp = (v) => Math.max(-0.035, Math.min(0.035, v));
     if (s.blur && this.playing && !this.ui.open) m.set(clamp((-dyaw / (vfov * this.camera.aspect)) * 0.7), clamp((-dpitch / vfov) * 0.7)); else m.set(0, 0);
+    if (s.reflect && this.sky.wet > 0.02) {
+      const hide = [this.sky.rainMesh, this.world.beams];
+      for (const c of this.world.chunks.values()) if (c.group.userData.detail) hide.push(c.group.userData.detail);
+      this.reflection.render(this.renderer, this.scene, this.camera, opt.mirror, hide, this.sky.follow);
+    } else this.reflection.off();
     this.post.render(this.scene, this.camera, this.sky, now / 1000, s);
     if (this.booting !== false) {
       this.booting = (this.booting || 0) + 1;

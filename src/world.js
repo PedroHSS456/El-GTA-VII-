@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as P from './props.js';
+import { wetInject, lampInject } from './wet.js';
 import { pbrMaterial, prepare, isReady } from './pbr.js';
 import { signAtlas, STOP } from './signs.js';
 import { hash, hashSeed, noise, rng } from './rng.js';
@@ -16,8 +17,10 @@ export class World {
     this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText);
     this.chunks = new Map(); this.queue = []; this.radius = 3; this.center = null;
     this.lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.lambert.onBeforeCompile = wetInject;
     this.pbr = null; this.solid = this.lambert;
     this.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.glow.onBeforeCompile = lampInject;
     this.atlas = signAtlas();
     this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
     this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });

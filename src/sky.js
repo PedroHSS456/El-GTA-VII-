@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wet } from './wet.js';
 import { env } from './pbr.js';
 import { noise } from './rng.js';
 
@@ -14,7 +15,7 @@ const KEYS = [
   [21, '#0e1438', '#2c3262', '#8ea2ff', 0.28, 0.6, 1],
   [24, '#0b1030', '#232a52', '#8ea2ff', 0.25, 0.55, 1],
 ];
-const DROPS = 1400;
+const DROPS = 2200;
 
 function cloudTexture() {
   const n = 256, data = new Uint8Array(n * n * 4);
@@ -33,7 +34,7 @@ function cloudTexture() {
 export class Sky {
   constructor(scene) {
     this.top = new THREE.Color(); this.low = new THREE.Color(); this.tmp = new THREE.Color();
-    this.night = 0; this.rain = 0; this.dropScale = 1; this.golden = 0; this.shaft = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.scene = scene;
+    this.night = 0; this.rain = 0; this.dropScale = 1; this.wet = null; this.lamps = 0; this.golden = 0; this.shaft = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.scene = scene;
     scene.background = this.low;
     scene.fog = new THREE.Fog(0xffffff, 40, 150);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1);
@@ -91,7 +92,10 @@ export class Sky {
     this.drops = new Float32Array(DROPS * 6);
     for (let i = 0; i < DROPS; i++) this.resetDrop(i, Math.random() * 18 - 3);
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(this.drops, 3));
-    this.rainMesh = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xbfd4ee, transparent: true, opacity: 0.45 }));
+    const fade = new Float32Array(DROPS * 8); // cada risco some na ponta de cima
+    for (let i = 0; i < DROPS; i++) { const a = 0.25 + Math.random() * 0.75; fade.set([1, 1, 1, a, 1, 1, 1, 0], i * 8); }
+    rg.setAttribute('color', new THREE.BufferAttribute(fade, 4));
+    this.rainMesh = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false }));
     this.rainMesh.frustumCulled = false;
     this.follow = new THREE.Group();
     this.follow.add(this.dome, this.orb, this.stars, this.mountains);
@@ -115,7 +119,7 @@ export class Sky {
 
   resetDrop(i, y) {
     const x = Math.random() * 36 - 18, z = Math.random() * 36 - 18;
-    this.drops.set([x, y, z, x + 0.03, y + 0.55, z], i * 6);
+    this.drops.set([x, y, z, x + 0.09, y + 0.5 + Math.random() * 0.7, z + 0.03], i * 6);
   }
 
   update(dt, hour, rainAmount, camera, world, viewDist) {
@@ -137,10 +141,18 @@ export class Sky {
     this.hemi.intensity = mix(5) * (1 - this.rain * 0.15);
     this.hemi.color.copy(this.top).lerp(this.tmp.set('#ffffff'), 0.65);
     this.night = Math.max(0, Math.min(1, (mix(6) - 0.55) / 0.45));
-    world.glow.color.setScalar(0.6 + this.night * 0.55 + mix(6) * 0.25);
-    world.sign.color.setScalar(0.55 + mix(6) * 0.35 + this.night * 0.3);
-    world.beams.opacity = this.night * (0.5 + this.rain * 0.3);
-    world.beams.visible = this.night > 0.02;
+    // as luzes acendem no fim da tarde e apagam ao amanhecer
+    const step = (e0, e1) => { const k = Math.max(0, Math.min(1, (hour - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+    const lamps = this.lamps = Math.max(step(17.4, 18.4), 1 - step(5.6, 6.6));
+    wet.lamps.value = lamps; wet.time.value = (wet.time.value + dt) % 1000;
+    // o chão molha rápido e seca devagar
+    this.wet ??= rainAmount > 0 ? 1 : 0;
+    this.wet = Math.max(0, Math.min(1, this.wet + dt * (this.rain > 0.1 ? this.rain / 10 : -1 / 60)));
+    wet.amount.value = this.wet;
+    world.glow.color.setScalar(1.05);
+    world.sign.color.setScalar(0.6 + lamps * 0.4);
+    world.beams.opacity = lamps * (0.075 + this.rain * 0.04);
+    world.beams.visible = lamps > 0.02;
     this.golden = Math.max(0, 1 - Math.min(Math.abs(hour - 6.8), Math.abs(hour - 17.4)) / 2);
     this.farMat.color.copy(this.low).lerp(this.top, 0.55).multiplyScalar(0.82);
     this.fujiMat.color.copy(this.low).lerp(this.top, 0.75).multiplyScalar(0.8);
@@ -163,12 +175,14 @@ export class Sky {
     if (this.rainMesh.visible) {
       const n = Math.floor(DROPS * Math.min(1, this.rain) * this.dropScale);
       for (let k = 0; k < n; k++) {
-        const o = k * 6, fall = dt * 17;
+        const o = k * 6, fall = dt * 22;
+        this.drops[o] -= fall * 0.09; this.drops[o + 3] -= fall * 0.09;
         this.drops[o + 1] -= fall; this.drops[o + 4] -= fall;
         if (this.drops[o + 1] < -3) this.resetDrop(k, 15);
       }
       this.rainMesh.geometry.setDrawRange(0, n * 2);
       this.rainMesh.geometry.attributes.position.needsUpdate = true;
+      this.rainMesh.material.color.copy(this.low).lerp(this.tmp.set('#ffffff'), 0.35);
       this.rainMesh.position.copy(camera.position);
     }
   }
