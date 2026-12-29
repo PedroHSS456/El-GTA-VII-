@@ -164,7 +164,7 @@ export class HydraulicErosion {
   }
   _workerRun(p,iterations){
     return new Promise((resolve,reject)=>{
-      const source = 'const rng32 = (' + rng32.toString() + '); const workerTask = (' + workerTask.toString() + '); self.onmessage = (e) => workerTask(e.data);';
+      const source='const rng32 = ('+rng32.toString()+'); const workerTask = ('+workerTask.toString()+'); self.onmessage = (e) => workerTask(e.data);';
       const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
       const worker=this._worker=new Worker(url);
       worker.onmessage=e=>{
