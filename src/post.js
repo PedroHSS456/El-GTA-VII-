@@ -123,7 +123,8 @@ export class Post {
     this.renderer.getDrawingBufferSize(this.size);
     const w = this.size.x, h = this.size.y;
     this.main.setSize(w, h);
-    for (const t of [this.light, this.a, this.b, this.rays, this.historyA, this.historyB]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    for (const t of [this.light, this.a, this.b, this.rays]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    this.historyA.setSize(w, h); this.historyB.setSize(w, h);
     this.temporal.uniforms.resolution.value.set(w, h);
     this.historyValid = false; this.temporal.uniforms.historyValid.value = 0;
     for (const t of [this.c, this.d]) t.setSize(Math.max(2, w >> 3), Math.max(2, h >> 3));
