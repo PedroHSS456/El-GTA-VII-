@@ -1,17 +1,17 @@
 # Tarefas
 
+## Em andamento (ChatGPT, 29/12 17h): integrar câmera em terceira pessoa e navegação de cenas/menus usando os controles existentes. Preservar os sistemas atuais e não tocar nos arquivos bloqueados.
+
 ## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
 Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui.
 
-## Pendente (pedido em 29/12, ainda não começado no código)
+## Pendente (pedido em 29/12)
 1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás,
-   sem atravessar parede, também dirigindo. Sugestão: R3 alterna 1ª/3ª pessoa (hoje R3 nivela a visão)
-   e uma opção no menu. Ver `player.apply`, `game.camera()` e `frame()` no `main.js`.
+   sem atravessar parede, também dirigindo. Sugestão: R3 alterna 1ª/3ª pessoa e opção no menu.
 2. **Interações só nos botões que já estão na tela**, nenhum botão novo:
-   - tirar o `<button id="prompt">`; mostrar só um texto tipo "Y · Entrar no carro" (o Y já interage);
-   - tirar o `#skip` e o "toque para continuar": nas cenas, **A** avança e **B** pula, com os botões visíveis
-     (hoje `body.cine #touch` esconde tudo);
-   - nas janelas de loja/escolha, navegar com analógico + A/B também no toque (tocar na opção pode continuar).
+   - remover botão prompt e mostrar apenas texto de ação;
+   - nas cenas, A avança e B pula, com controles visíveis;
+   - nas janelas de loja/escolha, navegar com analógico + A/B também no toque.
 3. Ele disse "cadê o resto tudo que eu pedi" sem dizer o quê: **perguntar a ele**, não adivinhar.
 
 ## Ainda não existe / não confirmado
