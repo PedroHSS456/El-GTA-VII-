@@ -45,8 +45,8 @@ export class Game {
     const lights = this.world.pools[type + '*'];
     if (lights) g.add(new THREE.Mesh(lights.geometry, this.world.glow));
     if (police) {
-      g.userData.bar = [['#ff2a2a', -0.35], ['#2a6bff', 0.35]].map(([c, dx]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.3), new THREE.MeshBasicMaterial({ color: c })); b.position.set(dx, 1.68, -0.3); g.add(b); return b; });
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.3, 1.6), new THREE.MeshLambertMaterial({ color: '#f4f4f2' })); stripe.position.set(0, 0.68, -0.2); g.add(stripe);
+      g.userData.bar = [['#ff2a2a', -0.35], ['#2a6bff', 0.35]].map(([c, dx]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.3), new THREE.MeshBasicMaterial({ color: c })); b.position.set(dx, type === 'sedan' ? 1.58 : 1.7, -0.3); g.add(b); return b; });
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 1.3), new THREE.MeshLambertMaterial({ color: '#f4f4f2' })); stripe.position.set(0, 0.66, -0.2); g.add(stripe);
     }
     g.position.set(x, 0, z); g.rotation.y = h; this.group.add(g);
     return { m: g, type, color, x, z, h, v: 0, stuck: 0 };

@@ -24,52 +24,98 @@ function leaf(b, y, ang, len, color) {
   }
 }
 
-function wheels(b, w, l) {
-  for (const x of [-w / 2, w / 2]) for (const z of [-l / 2, l / 2]) {
-    const side = (r, t, c) => { // roda deitada no eixo x
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * 6.283, n = ((i + 1) / 10) * 6.283, p = (ang, xx) => b.p(x + xx, 0.34 + Math.sin(ang) * r, z + Math.cos(ang) * r);
-        b.solid.quad(p(a, -t), p(n, -t), p(n, t), p(a, t), c);
-        b.solid.tri(b.p(x + t, 0.34, z), p(a, t), p(n, t), c); b.solid.tri(b.p(x - t, 0.34, z), p(n, -t), p(a, -t), c);
-      }
-    };
-    side(0.34, 0.13, '#1d1c22'); side(0.23, 0.14, '#b9bcc2'); side(0.18, 0.145, '#4a4b52'); side(0.06, 0.16, '#dfe2e4');
-    const face = x + Math.sign(x) * 0.152;
-    for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.line(face, 0.34, z, face, 0.34 + Math.sin(a) * 0.19, z + Math.cos(a) * 0.19, '#dfe2e4', 0.022); }
-    for (let i = 0; i < 6; i++) { // arco do para-lama
-      const a = (i / 6) * Math.PI, n = ((i + 1) / 6) * Math.PI, p = (ang, r, xx) => b.p(x + xx, 0.34 + Math.sin(ang) * r, z + Math.cos(ang) * r), o = Math.sign(x) * 0.16;
-      b.solid.quad(p(a, 0.46, o), p(n, 0.46, o), p(n, 0.37, o), p(a, 0.37, o), DARK); b.solid.quad(p(a, 0.37, o), p(n, 0.37, o), p(n, 0.46, o), p(a, 0.46, o), DARK);
-    }
-  }
+// face sempre virada para fora (o vetor `out` diz para que lado é "fora")
+function face(b, pts, color, out, glow) {
+  const [p, q, r] = pts, u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+  const dot = (u[1] * v[2] - u[2] * v[1]) * out[0] + (u[2] * v[0] - u[0] * v[2]) * out[1] + (u[0] * v[1] - u[1] * v[0]) * out[2];
+  const list = (dot < 0 ? [...pts].reverse() : pts).map((x) => b.p(...x)), buf = glow ? b.glow : b.solid;
+  for (let i = 1; i < list.length - 1; i++) buf.tri(list[0], list[i], list[i + 1], color);
 }
 
-// carroceria: perfil [z, y] extrudado na largura
-function hull(b, pts, w, color) {
-  const L = (p) => b.p(-w / 2, p[1], p[0]), R = (p) => b.p(w / 2, p[1], p[0]);
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], c = pts[(i + 1) % pts.length];
-    b.solid.quad(L(a), L(c), R(c), R(a), color);
+function wheel(b, x, z) {
+  const side = Math.sign(x), N = 16;
+  const at = (a, r, dx) => [x + dx * side, 0.36 + Math.sin(a) * r, z + Math.cos(a) * r];
+  const ring = (r0, x0, r1, x1, color, out) => { // anel entre dois raios/profundidades
+    for (let i = 0; i < N; i++) { const a = (i / N) * 6.2832, n = ((i + 1) / N) * 6.2832, m = (a + n) / 2; face(b, [at(a, r0, x0), at(n, r0, x0), at(n, r1, x1), at(a, r1, x1)], color, out(m)); }
+  };
+  const radial = (m) => [0, Math.sin(m), Math.cos(m)], lateral = () => [side, 0, 0];
+  ring(0.36, -0.13, 0.36, 0.1, '#17161b', radial); ring(0.36, 0.1, 0.3, 0.15, '#1f1e24', lateral); ring(0.3, 0.15, 0.24, 0.14, '#17161b', lateral);
+  ring(0.24, 0.14, 0.21, 0.155, '#dfe2e4', lateral); ring(0.21, 0.155, 0.19, 0.08, '#8a8d91', lateral);
+  ring(0.19, 0.08, 0.001, 0.08, '#34353c', lateral); ring(0.36, -0.13, 0.001, -0.13, '#17161b', () => [-side, 0, 0]);
+  for (let i = 0; i < 5; i++) { // raios
+    const a = i * 1.2566;
+    face(b, [at(a - 0.3, 0.05, 0.15), at(a - 0.1, 0.205, 0.15), at(a + 0.1, 0.205, 0.15), at(a + 0.3, 0.05, 0.15)], '#c9ccd2', [side, 0, 0]);
   }
-  for (let i = 1; i < pts.length - 1; i++) { b.solid.tri(R(pts[0]), R(pts[i]), R(pts[i + 1]), color); b.solid.tri(L(pts[0]), L(pts[i + 1]), L(pts[i]), color); }
+  ring(0.065, 0.165, 0.001, 0.175, '#dfe2e4', lateral);
 }
+
+const lerp = (table, z) => { // valor ao longo do comprimento
+  let i = 1; while (i < table.length - 1 && table[i][0] < z) i++;
+  const [z0, v0] = table[i - 1], [z1, v1] = table[i];
+  return v0 + (v1 - v0) * Math.max(0, Math.min(1, (z - z0) / (z1 - z0)));
+};
+
+const SHAPES = {
+  sedan: { deck: [[-2.25, 0.84], [-2.1, 0.97], [-1.3, 1.02], [0.95, 0.98], [1.7, 0.9], [2.15, 0.78], [2.28, 0.62]], cab: [[-1.55, 1.01], [-0.85, 1.5], [0.2, 1.52], [1.0, 0.98]] },
+  sport: { deck: [[-2.25, 0.86], [-2.0, 0.95], [-1.3, 0.93], [0.8, 0.84], [1.7, 0.72], [2.15, 0.6], [2.3, 0.45]], cab: [[-1.3, 0.93], [-0.6, 1.3], [0.05, 1.32], [1.05, 0.82]] },
+  truck: { deck: [[-2.25, 0.98], [-0.3, 1.02], [1.05, 1.08], [1.8, 1.02], [2.2, 0.9], [2.28, 0.75]], cab: [[-0.3, 1.02], [-0.22, 1.85], [0.6, 1.85], [1.15, 1.07]] },
+};
+const WIDTH = [[-2.25, 0.8], [-2.0, 0.93], [-1.4, 0.98], [-0.6, 0.93], [0.6, 0.93], [1.4, 0.98], [1.9, 0.92], [2.15, 0.83], [2.28, 0.68]];
 
 function car(b, kind) {
-  const sport = kind === 'sport', truck = kind === 'truck', low = sport ? -0.12 : 0;
-  hull(b, [[-2.15, 0.35], [2.15, 0.35], [2.25, 0.72 + low], [1.1, 0.95 + low], [-1.7, 1.0 + low], [-2.2, 0.85 + low]], 1.9, WHITE);
-  const cab = truck ? [[-0.2, 1], [1.0, 0.95], [0.55, 1.75], [-0.2, 1.75]] : [[-1.35, 1 + low], [0.95, 0.96 + low], [0.2, 1.52 + low], [-0.75, 1.52 + low]];
-  hull(b, cab, 1.66, '#33465a');
-  const [, , c, d] = cab;
-  b.box(0, c[1] - 0.02, (c[0] + d[0]) / 2, 1.7, 0.1, Math.abs(c[0] - d[0]) + 0.1, WHITE);
-  if (truck) for (const x of [-0.92, 0.92]) b.box(x, 0.95, -1.2, 0.1, 0.4, 1.9, WHITE);
-  if (sport) { b.box(0, 1.1, -2.05, 1.8, 0.06, 0.3, DARK); for (const x of [-0.7, 0.7]) b.box(x, 0.9, -2.05, 0.06, 0.22, 0.1, DARK); }
-  b.box(0, 0.3, 2.18, 1.94, 0.22, 0.12, DARK); b.box(0, 0.3, -2.18, 1.94, 0.25, 0.12, DARK);
-  for (const x of [-0.65, 0.65]) { b.box(x, 0.58 + low / 2, 2.22, 0.4, 0.14, 0.04, '#fff3c4', { glow: true }); b.box(x, 0.7 + low / 2, -2.22, 0.45, 0.12, 0.04, '#ff2a2a', { glow: true }); }
-  for (const x of [-1.02, 1.02]) b.box(x, 1.02 + low, 0.75, 0.16, 0.12, 0.2, DARK);
-  wheels(b, 1.8, 2.8);
-  for (const x of [-0.96, 0.96]) { b.box(x, 0.62, 0.05, 0.02, 0.36 + low, 0.035, DARK); b.box(x, 0.82 + low, -0.3, 0.05, 0.05, 0.24, '#b9bcc2'); b.box(x, 0.36, 0, 0.04, 0.12, 2.2, DARK); }
-  for (let i = 0; i < 3; i++) b.box(0, 0.5 + i * 0.07, 2.26, 0.7, 0.025, 0.02, DARK);
-  b.box(0, 0.36, 2.26, 0.5, 0.13, 0.02, '#f4f4f2'); b.box(0, 0.62, -2.26, 0.5, 0.16, 0.02, '#f4f4f2');
-  b.cyl(-0.55, 0.3, -2.22, 0.07, 0.07, 0.08, '#8a8d91', 8);
+  const { deck, cab } = SHAPES[kind], AXLE = 1.42, ARCH = 0.45;
+  const zs = [-2.25, -2.1, 2.1, 2.2, 2.28];
+  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= 8; i++) zs.push(c - Math.cos((i / 8) * Math.PI) * ARCH);
+  for (let z = -2; z <= 2; z += 0.25) zs.push(z);
+  zs.sort((x, y) => x - y);
+  // seção transversal de cada fatia: fundo (abre o vão da roda), saia, cintura e ombro
+  const section = (z) => {
+    const w = lerp(WIDTH, z), top = lerp(deck, z);
+    let low = 0.3;
+    for (const c of [-AXLE, AXLE]) if (Math.abs(z - c) < ARCH) low = Math.max(low, 0.36 + Math.sqrt(ARCH * ARCH - (z - c) ** 2));
+    low = Math.min(low, top - 0.1);
+    const mid = Math.max(low + 0.05, top - 0.2);
+    return [[w * 0.93, low, z], [w, Math.max(low + 0.02, 0.55), z], [w * 0.99, mid, z], [w * 0.86, top, z]];
+  };
+  const mir = (p) => [-p[0], p[1], p[2]];
+  for (let i = 0; i < zs.length - 1; i++) {
+    if (zs[i + 1] - zs[i] < 0.001) continue;
+    const a = section(zs[i]), c = section(zs[i + 1]);
+    for (let k = 0; k < 3; k++) {
+      const color = k === 0 && Math.abs((zs[i] + zs[i + 1]) / 2) < AXLE - ARCH ? DARK : WHITE;
+      face(b, [a[k], c[k], c[k + 1], a[k + 1]], color, [1, k === 2 ? 0.5 : 0, 0]);
+      face(b, [mir(a[k]), mir(c[k]), mir(c[k + 1]), mir(a[k + 1])], color, [-1, k === 2 ? 0.5 : 0, 0]);
+    }
+    face(b, [a[3], c[3], mir(c[3]), mir(a[3])], WHITE, [0, 1, 0]);
+    face(b, [a[0], c[0], mir(c[0]), mir(a[0])], '#17161b', [0, -1, 0]);
+  }
+  for (const [z, dir] of [[-2.25, -1], [2.28, 1]]) { const p = section(z); face(b, [...p, ...[...p].reverse().map(mir)], WHITE, [0, 0, dir]); }
+  // cabine: vidros inclinados, teto e colunas
+  const half = (y) => 0.86 - Math.max(0, y - 1) * 0.32, pt = ([z, y], s) => [s * half(y), y, z];
+  const [r0, r1, f1, f0] = cab, GLASS = '#45627a';
+  face(b, [pt(r0, 1), pt(r1, 1), pt(r1, -1), pt(r0, -1)], GLASS, [0, 0.6, -1]);
+  face(b, [pt(f1, 1), pt(f0, 1), pt(f0, -1), pt(f1, -1)], GLASS, [0, 0.6, 1]);
+  face(b, [pt(r1, 1), pt(f1, 1), pt(f1, -1), pt(r1, -1)], WHITE, [0, 1, 0]);
+  for (const s of [-1, 1]) {
+    face(b, [pt(r0, s), pt(r1, s), pt(f1, s), pt(f0, s)], GLASS, [s, 0.25, 0]);
+    const o = (p) => { const q = pt(p, s); q[0] += s * 0.012; return q; };
+    const pillar = (a, c, t) => face(b, [o([a[0] - t, a[1]]), o([c[0] - t, c[1]]), o([c[0] + t, c[1]]), o([a[0] + t, a[1]])], WHITE, [s, 0.25, 0]);
+    pillar(r0, r1, 0.07); pillar(f0, f1, 0.06); if (kind === 'sedan') pillar([-0.3, 1], [-0.3, 1.5], 0.06);
+    pillar([r1[0], r1[1] - 0.05], [f1[0], f1[1] - 0.05], 0.03);
+    face(b, [o([r1[0], r1[1] - 0.06]), o([f1[0], f1[1] - 0.06]), o(f1), o(r1)], WHITE, [s, 0.25, 0]);
+    b.box(s * 1.04, lerp(deck, 0.8) - 0.02, 0.82, 0.2, 0.13, 0.12, WHITE); // retrovisor
+    b.box(s * 0.945, 0.82, -0.35, 0.02, 0.04, 0.18, '#dfe2e4'); // maçaneta
+    for (const z of [-0.85, 0.75]) b.box(s * 0.938, 0.45, z, 0.012, 0.45, 0.018, DARK); // recorte da porta
+    wheel(b, s * 0.83, -AXLE); wheel(b, s * 0.83, AXLE);
+  }
+  if (kind === 'truck') { for (const x of [-0.86, 0.86]) b.box(x, 0.98, -1.28, 0.12, 0.28, 1.9, WHITE); b.box(0, 0.98, -2.19, 1.7, 0.28, 0.1, WHITE); }
+  if (kind === 'sport') { b.box(0, 1.1, -2.05, 1.7, 0.05, 0.28, DARK); for (const x of [-0.6, 0.6]) b.box(x, 0.94, -2.05, 0.06, 0.18, 0.1, DARK); }
+  const nose = lerp(deck, 2.2) - 0.2, tail = lerp(deck, -2.2) - 0.2;
+  b.box(0, nose - 0.04, 2.29, 0.62, 0.17, 0.03, '#17161b'); for (let i = 0; i < 3; i++) b.box(0, nose - 0.01 + i * 0.05, 2.31, 0.56, 0.012, 0.01, '#8a8d91');
+  for (const x of [-0.5, 0.5]) { b.box(x, nose, 2.28, 0.3, 0.11, 0.05, '#fff3c4', { glow: true }); b.box(x, tail, -2.26, 0.42, 0.1, 0.05, '#ff2a2a', { glow: true }); }
+  b.box(0, 0.32, 2.2, 1.5, 0.16, 0.16, DARK); b.box(0, 0.32, -2.19, 1.6, 0.18, 0.14, DARK);
+  b.box(0, 0.34, 2.29, 0.46, 0.11, 0.015, '#f4f4f2'); b.box(0, tail - 0.18, -2.27, 0.46, 0.14, 0.015, '#f4f4f2');
+  b.cyl(-0.5, 0.26, -2.24, 0.06, 0.06, 0.07, '#8a8d91', 10);
 }
 
 export const PROTOS = {
