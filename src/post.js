@@ -10,6 +10,10 @@ export class Post {
   constructor(renderer) {
     this.renderer = renderer;
     this.main = target({ depthBuffer: true, samples: 0, depthTexture: new THREE.DepthTexture(4, 4) });
+    this.historyA = target(); this.historyB = target();
+    this.historyRead = this.historyA; this.historyWrite = this.historyB;
+    this.historyValid = false; this.previousViewProjection = new THREE.Matrix4();
+    this.currentViewProjection = new THREE.Matrix4();
     this.light = target();
     this.a = target(); this.b = target(); this.c = target(); this.d = target(); this.rays = target();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -34,6 +38,46 @@ export class Post {
           vec2 q = (p - sun) * vec2(aspect, 1.);
           sum += sky * w * exp(-dot(q, q) * 14.); w *= fade; }
         gl_FragColor = vec4(vec3(sum / (float(steps) * .5)), 1.); }`, { depth: { value: this.main.depthTexture }, sun: { value: new THREE.Vector2() }, aspect: { value: 1 }, steps: { value: 16 } });
+
+    
+    this.temporal = pass(`uniform sampler2D currentFrame, historyFrame, depthFrame;
+      uniform mat4 inverseProjection, cameraWorld, previousViewProjection;
+      uniform vec2 resolution;
+      uniform float historyValid, strength;
+      varying vec2 vUv;
+      void main() {
+        vec4 current = texture2D(currentFrame, vUv);
+        if (historyValid < 0.5) { gl_FragColor = current; return; }
+        float depth = texture2D(depthFrame, vUv).r;
+        if (depth >= 0.999999) { gl_FragColor = current; return; }
+        vec4 clip = vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+        vec4 viewPos = inverseProjection * clip;
+        viewPos /= max(abs(viewPos.w), 0.000001);
+        vec4 worldPos = cameraWorld * viewPos;
+        vec4 previousClip = previousViewProjection * worldPos;
+        if (previousClip.w <= 0.000001) { gl_FragColor = current; return; }
+        vec2 previousUv = previousClip.xy / previousClip.w * 0.5 + 0.5;
+        if (previousUv.x < 0.001 || previousUv.x > 0.999 ||
+            previousUv.y < 0.001 || previousUv.y > 0.999) {
+          gl_FragColor = current; return;
+        }
+        vec3 lo = current.rgb, hi = current.rgb;
+        vec2 px = 1.0 / resolution;
+        for (int x = -1; x <= 1; x++) {
+          for (int y = -1; y <= 1; y++) {
+            vec3 sampleColor = texture2D(currentFrame,
+              clamp(vUv + vec2(float(x), float(y)) * px, vec2(0.0), vec2(1.0))).rgb;
+            lo = min(lo, sampleColor); hi = max(hi, sampleColor);
+          }
+        }
+        vec3 history = texture2D(historyFrame, previousUv).rgb;
+        history = clamp(history, lo, hi);
+        gl_FragColor = vec4(mix(current.rgb, history, strength), current.a);
+      }`,
+      { currentFrame: { value: null }, historyFrame: { value: null }, depthFrame: { value: this.main.depthTexture },
+        inverseProjection: { value: new THREE.Matrix4() }, cameraWorld: { value: new THREE.Matrix4() },
+        previousViewProjection: { value: new THREE.Matrix4() }, resolution: { value: new THREE.Vector2(1, 1) },
+        historyValid: { value: 0 }, strength: { value: 0.82 } });
 
     this.final = pass(`uniform sampler2D map, bloomA, bloomB, rays; uniform vec3 sunColor, shadowTint, lightTint; uniform vec2 px, motion; uniform float fxaa;
       uniform float bloom, shaft, sat, time, grade, wide; uniform int taps;
@@ -79,7 +123,9 @@ export class Post {
     this.renderer.getDrawingBufferSize(this.size);
     const w = this.size.x, h = this.size.y;
     this.main.setSize(w, h);
-    for (const t of [this.light, this.a, this.b, this.rays]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    for (const t of [this.light, this.a, this.b, this.rays, this.historyA, this.historyB]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    this.temporal.uniforms.resolution.value.set(w, h);
+    this.historyValid = false; this.temporal.uniforms.historyValid.value = 0;
     for (const t of [this.c, this.d]) t.setSize(Math.max(2, w >> 3), Math.max(2, h >> 3));
     this.shaft.uniforms.aspect.value = w / h;
     this.final.uniforms.px.value.set(1 / w, 1 / h);
@@ -96,6 +142,30 @@ export class Post {
   render(scene, camera, sky, time, fx) {
     const r = this.renderer;
     r.setRenderTarget(this.main); r.render(scene, camera);
+    let sceneTexture = this.main.texture;
+    if (fx.temporal) {
+      camera.updateMatrixWorld(true);
+      this.currentViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      const tu = this.temporal.uniforms;
+      tu.currentFrame.value = this.main.texture;
+      tu.historyFrame.value = this.historyRead.texture;
+      tu.depthFrame.value = this.main.depthTexture;
+      tu.inverseProjection.value.copy(camera.projectionMatrix).invert();
+      tu.cameraWorld.value.copy(camera.matrixWorld);
+      tu.previousViewProjection.value.copy(this.previousViewProjection);
+      tu.historyValid.value = this.historyValid ? 1 : 0;
+      tu.strength.value = 0.82;
+      this.draw(this.temporal, this.historyWrite);
+      const swap = this.historyRead; this.historyRead = this.historyWrite; this.historyWrite = swap;
+      this.previousViewProjection.copy(this.currentViewProjection);
+      this.historyValid = true;
+      sceneTexture = this.historyRead.texture;
+    } else {
+      this.historyValid = false;
+      this.temporal.uniforms.historyValid.value = 0;
+    }
+    this.bright.uniforms.map.value = sceneTexture;
+    this.final.uniforms.map.value = sceneTexture;
 
     // separa só o que brilha, em baixa resolução
     if (fx.bloom) {
