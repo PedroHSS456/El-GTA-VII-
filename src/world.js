@@ -10,7 +10,7 @@ import { hash, hashSeed, noise, rng } from './rng.js';
 
 export const SIZE = 48;
 const ROAD = 8, WALK = 2.4;
-export const DISTRICT_NAMES = { mar: 'Mar', praia: 'Praia', orla: 'Orla', centro: 'Centro', suburbio: 'Subúrbio', pantano: 'Pântano' };
+export const DISTRICT_NAMES = { mar: 'Mar', praia: 'Praia', orla: 'Orla', centro: 'Centro', suburbio: 'Subúrbio', pantano: 'Pântano', porto: 'Porto Brandt', latino: 'La Palmita', comercio: 'Zona Comercial', mansoes: 'Colina das Palmas', industrial: 'Distrito Industrial', parque: 'Parque' };
 const CAP = { palm: 900, tree: 500, mangrove: 500, bush: 800, grass: 2600, lamp: 400, hydrant: 150, bench: 150, dumpster: 120, umbrella: 200, sedan: 140, sport: 100, truck: 80 };
 // até onde cada peça aparece quando o nível de detalhe está ligado
 const REACH = { grass: 34, hydrant: 60, bench: 70, dumpster: 70, bush: 90, umbrella: 110 };
@@ -120,9 +120,11 @@ export class World {
     if (cx === this.coast) return 'praia';
     if (cx === this.coast + 1) return 'orla';
     const urban = noise(this.seed, cx / 5, cz / 5, 1) * 0.75 + noise(this.seed, cx / 2.3, cz / 2.3, 2) * 0.25;
-    if (urban > 0.54) return 'centro';
-    if (urban > 0.38) return 'suburbio';
-    return 'pantano';
+    const kind = noise(this.seed, cx / 2.1, cz / 2.1, 3);
+    if (cx === 4 && (cz === 5 || cz === 6)) return 'porto';
+    if (urban > 0.54) return kind > 0.62 ? 'comercio' : kind < 0.3 ? 'parque' : 'centro';
+    if (urban > 0.38) return kind > 0.6 ? 'latino' : kind < 0.34 ? 'mansoes' : 'suburbio';
+    return kind > 0.58 ? 'industrial' : 'pantano';
   }
 
   // lado 'w' = borda oeste (corre em z), 'n' = borda norte (corre em x)
@@ -143,7 +145,7 @@ export class World {
     };
     if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
     else {
-      const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45' }[kind];
+      const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45', porto: '#8f8b86', latino: '#b4aea4', comercio: '#8f8b86', mansoes: '#83a466', industrial: '#8a8d91', parque: '#87a362' }[kind];
       ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
     }
     const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
@@ -174,7 +176,7 @@ export class World {
   }
 
   road(s, g, r, kind, corner) {
-    const mid = SIZE / 2, town = kind === 'centro' || kind === 'orla' || kind === 'suburbio';
+    const mid = SIZE / 2, town = kind !== 'pantano';
     g.box(mid, 0, 0, SIZE - ROAD, 0.02, ROAD, '#4a4a53');
     if (!corner) g.box(0, 0, 0, ROAD, 0.018, ROAD, '#4a4a53');
     for (const z of [-0.14, 0.14]) g.box(mid, 0.02, z, SIZE - 13, 0.008, 0.11, '#e8d27a');
@@ -187,7 +189,7 @@ export class World {
     for (const x of [14, 34]) { s.item('lamp', x, -5.1); const [wx, wz] = s.map(x, -3.7); s.items.push({ type: 'light', x: wx, y: 0.04, z: wz, a: 0, s: 1 }); }
     if (kind !== 'pantano') for (const x of [9, 21, 29, 40]) s.item('palm', x + r.range(-1, 1), 5.6, r.range(0.85, 1.25), null, r.int(0, 3));
     if (r.chance(0.3)) s.item('hydrant', r.range(10, 38), -5.6);
-    const chance = { centro: 0.45, orla: 0.45, suburbio: 0.22, pantano: 0.07 }[kind] || 0;
+    const chance = { centro: 0.45, orla: 0.45, suburbio: 0.22, pantano: 0.07, porto: 0.2, latino: 0.4, comercio: 0.3, mansoes: 0.15, industrial: 0.2, parque: 0.1 }[kind] || 0;
     for (let x = 11; x < SIZE - 9; x += 7)
       for (const side of [-1, 1]) if (r.chance(chance)) this.car(s, r, x + r.range(-0.6, 0.6), side * 2.4, side > 0 ? 3 : 1);
   }
@@ -204,6 +206,55 @@ export class World {
     b.box(-3.6, 4.5, 3.6, 0.36, 1, 0.3, '#2b2a33');
     ['#ff3b30', '#5a4a1c', '#2fd6b0'].forEach((c, i) => b.box(-3.6, 5.2 - i * 0.3, 3.77, 0.2, 0.2, 0.04, c, { glow: i === 2 }));
   }
+
+  porto(a, r, ground) {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if (r.chance(0.8)) {
+      const s = a.at(12 + i * 9, 12 + j * 12, r.chance(0.5) ? 1 : 0), n = r.int(1, 3);
+      for (let k = 0; k < n; k++) { const c = r.pick(['#d9534f', '#4a7a96', '#e5b25d', '#3f8f6b', '#8a5a3c']); s.box(0, k * 2.6, 0, 6, 2.55, 2.5, c, { solid: true }); for (let x = -2.6; x < 2.8; x += 0.75) s.box(x, k * 2.6 + 0.15, 1.27, 0.1, 2.25, 0.05, '#44484f'); }
+    }
+    const g = a.at(40, 10);
+    for (const x of [-3, 3]) for (const z of [-3, 3]) g.box(x, 0, z, 0.6, 16, 0.6, '#e5b25d', { solid: true });
+    g.box(0, 16, 0, 8, 1, 8, '#e5b25d'); g.box(-12, 17, 0, 30, 0.7, 1.2, '#e5b25d'); g.box(-22, 9, 0, 0.12, 8, 0.12, '#2b2a33'); g.box(-22, 8, 0, 3, 1.2, 1.6, '#d9534f'); g.box(0, 17, 0, 2.4, 2, 2.4, '#f4f4f2');
+  }
+
+  latino(a, r) {
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) { // sobrados coloridos colados
+      const north = i < 2, s = a.at(13 + k * 9.5 + (i % 2) * 18, north ? 12 : 41, north ? 2 : 0);
+      K.tower(s, r, 8.6, r.range(7, 9), r.int(1, 2), r.pick(['balcony', 'deco']), r.pick(['#ff9d6b', '#ffd24a', '#5fd1b8', '#ff7aa2', '#8fb8ff', '#c99bff']), i);
+    }
+    for (let x = 12; x < 44; x += 4) { a.box(x, 3.6, 26, 0.04, 0.04, 14, '#2b2a33'); for (let z = 20; z < 33; z += 2) a.box(x, 3.3, z, 0.18, 0.24, 0.18, r.pick(['#ff5a3c', '#ffd24a', '#3fe0ff']), { glow: true }); }
+    for (let i = 0; i < 6; i++) a.item(r.pick(['umbrella', 'bench', 'palm', 'bush']), r.range(10, 42), r.range(23, 30), 1, null, r.int(0, 3));
+  }
+
+  comercio(a, r, ground) {
+    K.tower(a.at(27, 40), r, 30, 11, 1, 'glass', r.pick(K.GLASSY), 0); // galeria de lojas
+    for (let x = 12; x < 44; x += 3.4) { ground.box(x, 0.012, 24, 0.12, 0.012, 5, '#e9e6dc'); if (r.chance(0.6)) this.car(a, r, x + 1.7, 24, r.chance(0.5) ? 0 : 2); }
+    const p = a.at(27, 13); // posto
+    for (const x of [-6, 6]) p.box(x, 0, 0, 0.4, 4.4, 0.4, '#f4f4f2', { solid: true });
+    p.box(0, 4.4, 0, 16, 0.6, 8, '#f4f4f2'); p.box(0, 4.55, 4.05, 16, 0.25, 0.1, '#ff4d6d', { glow: true });
+    for (const x of [-3, 3]) { p.box(x, 0, 0, 0.8, 1.5, 0.5, '#d9534f', { solid: true }); p.box(x, 1.05, 0.27, 0.45, 0.3, 0.03, '#aee0f2', { glow: true }); }
+    a.item('dumpster', 43, 34, 1, null, 1); a.item('hydrant', 11, 30);
+  }
+
+  mansoes(a, r, ground) {
+    const lot = a.at(27, 27, r.int(0, 3));
+    for (const [x, y, w, h, d] of [[-4, 0, 12, 3.6, 9], [5, 0, 8, 3.6, 7], [-3, 3.6, 9, 3.2, 8]]) { K.tower(lot.at(x, -6), r, w, d, 0, 'deco', '#f6f2ea', 0); lot.box(x, y + 3.8, -6, w + 1.2, 0.3, d + 1.2, '#f6f2ea'); }
+    lot.box(0, 0, 6, 14, 0.3, 7, '#e6e1d8', { solid: true }); lot.box(0, 0.3, 6, 11, 0.03, 5, '#7fb0bd');
+    for (const z of [-17, 17]) for (let x = -16; x <= 16; x += 4) lot.item('bush', x, z, 1.4);
+    for (const x of [-17, 17]) for (let z = -12; z <= 12; z += 8) lot.item('palm', x, z, r.range(1, 1.3));
+    for (const x of [-4, 4]) lot.item('umbrella', x, 12, 0.9);
+    this.car(lot, r, 12, -5, 0);
+    for (let k = 0; k < 60; k++) lot.item('grass', r.range(-18, 18), r.range(10, 16), r.range(0.6, 1));
+  }
+
+  industrial(a, r) {
+    for (let i = 0; i < 2; i++) { const s = a.at(18, 16 + i * 20); s.band(0, 0, 0, 16, 5, 12, 7, r.pick(['#9aa3a8', '#8b6f57', '#7d8a80']), i); s.collide(0, 0, 0, 16, 5, 12); s.roof(0, 5, 0, 17, 2, 13, '#6e6a64', '#9aa3a8'); s.box(-3, 0, 6.05, 4, 3.6, 0.1, '#44484f'); }
+    for (let i = 0; i < 3; i++) { const t = a.at(37, 12 + i * 11); t.cyl(0, 0, 0, 3.4, 3.4, 7, '#dfe2e4', 14, { solid: true }); t.cyl(0, 7, 0, 3.4, 0.6, 1.2, '#9aa3a8', 14); t.box(3.4, 0, 0, 0.2, 7, 0.5, '#4c4742'); }
+    const c = a.at(30, 42); c.cyl(0, 0, 0, 1, 0.7, 18, '#b9b3a8', 10, { solid: true }); c.cyl(0, 16, 0, 0.78, 0.74, 1, '#c4332b', 10); c.box(0, 18.1, 0, 0.3, 0.3, 0.3, '#ff2a2a', { glow: true });
+    for (let i = 0; i < 4; i++) a.item('dumpster', r.range(10, 26), r.range(26, 28), 1, null, r.int(0, 3));
+  }
+
+  parque(a, r, ground) { this.park(a, r, ground); }
 
   praia(a, r, ground, water) {
     water(4, SIZE / 2, 8, SIZE);
@@ -408,6 +459,7 @@ export class World {
     for (const [k, c] of this.chunks) this.drop(k, c);
     this.dropPools(); this.dead = true; this.beams.map.dispose();
     this.facade.map.dispose(); this.facade.emissiveMap.dispose();
+    this.facade.normalMap.dispose();
     for (const k of ['lambert', 'plain', 'glow', 'sign', 'paint', 'beams', 'atlas', 'facade', 'water']) this[k].dispose();
     this.pbr?.dispose();
   }

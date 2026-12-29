@@ -9,7 +9,7 @@ export const DEFAULTS = () => ({
   view: 3, res: 75, frustum: true, occlusion: true, lod: true, impostor: true, bake: true, quant: true, aa: 1, shadows: true, blur: true, pbr: true, reflect: true, bloom: true, rays: true, grading: true, fps: 60, showFps: false, fov: 75,
   sens: 5, invertY: false, vibration: true, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
-  volumes: { master: 80, rain: 70, steps: 70, ambient: 60, ui: 60 },
+  volumes: { master: 80, music: 70, rain: 70, steps: 70, ambient: 60, ui: 60 },
 });
 
 export class UI {
@@ -105,7 +105,7 @@ export class UI {
     const panel = el('div', 'panel'), head = el('header'); this.list = el('div', 'list');
     panel.append(head, this.list); this.root.append(panel);
     this[name](head, arg);
-    if (name !== 'main') this.root.append(this.prompts([['B', 'Esc', 'Voltar', () => this.back()]]));
+    if (name === 'dialog') { /* a própria lista tem o botão de sair */ } else if (name !== 'main') this.root.append(this.prompts([['B', 'Esc', 'Voltar', () => this.back()]]));
     else if (this.app.input.device !== 'touch') this.root.append(this.prompts([['A', 'Enter', 'Selecionar', () => this.nav('ok')]]));
     this.focus = Math.min(this.focus, this.items.length - 1);
     this.paint();
@@ -116,48 +116,22 @@ export class UI {
   main(head) {
     const logo = el('img', 'logo'); logo.src = 'img/wordmark.webp'; logo.alt = 'El GTA VII';
     head.append(logo);
-    const { worlds, last } = this.app.data;
-    const w = worlds.find((x) => x.id === last);
-    if (w) this.button('Continuar', () => this.app.play(w), w.name);
-    this.button('Novo mundo', () => this.push('newWorld'));
-    if (worlds.length) this.button('Meus mundos', () => this.push('worlds'));
+    const save = this.app.data.save;
+    if (save) this.button('Continuar', () => this.app.play(), `$${save.money}`);
+    this.button('Novo jogo', () => (save ? this.push('confirm') : this.app.newGame()));
     this.button('Configurações', () => this.push('settings'));
   }
 
-  newWorld(head) {
-    this.title(head, 'Novo mundo', 'uma cidade nova a cada seed');
-    const field = (label, placeholder) => {
-      const n = el('label', 'row'), input = el('input');
-      Object.assign(input, { type: 'text', placeholder, maxLength: 32, autocomplete: 'off' });
-      n.append(el('span', 'label', label), input);
-      this.add(n, () => input.focus());
-      input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
-      return input;
-    };
-    const nm = field('Nome', `Mundo ${this.app.data.worlds.length + 1}`);
-    const seed = field('Seed', 'vazio = aleatória');
-    this.button('Sortear seed', () => (seed.value = String(Math.floor(Math.random() * 1e9))));
-    this.button('Criar e entrar', () => this.app.create(nm.value.trim(), seed.value.trim()));
-  }
-
-  worlds(head) {
-    this.title(head, 'Meus mundos', 'suas cidades salvas');
-    const list = [...this.app.data.worlds].sort((a, b) => b.played - a.played);
-    for (const w of list) this.button(w.name, () => this.push('world', w.id), `seed ${w.seed}`);
-    if (!list.length) this.list.append(el('p', 'empty', 'Nenhum mundo salvo.'));
-  }
-
-  world(head, id) {
-    const w = this.app.data.worlds.find((x) => x.id === id);
-    this.title(head, w.name, `seed ${w.seed}`);
-    this.button('Entrar', () => this.app.play(w));
-    this.button('Apagar', () => this.push('confirm', id));
-  }
-
-  confirm(head, id) {
-    this.title(head, 'Apagar este mundo?', 'não dá para desfazer');
+  confirm(head) {
+    this.title(head, 'Começar de novo?', 'o progresso atual será apagado');
     this.button('Cancelar', () => this.back());
-    this.button('Apagar para sempre', () => { this.app.remove(id); this.stack.splice(-2); this.render(true); });
+    this.button('Apagar e começar', () => this.app.newGame());
+  }
+
+  // lojas, trabalhos e escolhas dentro do jogo
+  dialog(head, d) {
+    this.title(head, d.title, d.sub);
+    for (const [text, fn] of d.options) this.button(text, fn);
   }
 
   settings(head) {
@@ -223,8 +197,8 @@ export class UI {
   }
 
   pause(head) {
-    const w = this.app.current;
-    this.title(head, 'Pausa', `${w.name} · seed ${w.seed}`);
+    const g = this.app.game;
+    this.title(head, 'Pausa', g.save.done ? 'cidade livre' : `${g.mission.act} · ${g.mission.name}`);
     this.button('Continuar', () => this.app.resume());
     this.button('Configurações', () => this.push('settings'));
     this.button('Menu principal', () => this.app.quit());

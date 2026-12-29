@@ -55,6 +55,10 @@ function car(b, kind) {
   for (const x of [-0.65, 0.65]) { b.box(x, 0.58 + low / 2, 2.22, 0.4, 0.14, 0.04, '#fff3c4', { glow: true }); b.box(x, 0.7 + low / 2, -2.22, 0.45, 0.12, 0.04, '#ff2a2a', { glow: true }); }
   for (const x of [-1.02, 1.02]) b.box(x, 1.02 + low, 0.75, 0.16, 0.12, 0.2, DARK);
   wheels(b, 1.8, 2.8);
+  for (const x of [-0.96, 0.96]) { b.box(x, 0.62, 0.05, 0.02, 0.36 + low, 0.035, DARK); b.box(x, 0.82 + low, -0.3, 0.05, 0.05, 0.24, '#b9bcc2'); b.box(x, 0.36, 0, 0.04, 0.12, 2.2, DARK); }
+  for (let i = 0; i < 3; i++) b.box(0, 0.5 + i * 0.07, 2.26, 0.7, 0.025, 0.02, DARK);
+  b.box(0, 0.36, 2.26, 0.5, 0.13, 0.02, '#f4f4f2'); b.box(0, 0.62, -2.26, 0.5, 0.16, 0.02, '#f4f4f2');
+  b.cyl(-0.55, 0.3, -2.22, 0.07, 0.07, 0.08, '#8a8d91', 8);
 }
 
 export const PROTOS = {

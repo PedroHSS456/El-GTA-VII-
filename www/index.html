@@ -18,6 +18,12 @@
   <div class="scene studio"><img src="img/studio.webp" alt="Nexus Studios"><p>apresenta</p></div>
   <div class="scene title"><img src="img/wordmark.webp" alt="El GTA VII"><div class="bar"><b></b></div></div>
 </div>
+<div id="hud" hidden>
+  <canvas id="map" width="190" height="190"></canvas>
+  <div id="status"><b id="money"></b><i-bar><u id="health"></u></i-bar><span id="stars"></span><small id="stock"></small></div>
+  <div id="flash"></div><div id="objective"></div><button id="prompt" hidden></button><div id="hurt"></div>
+</div>
+<div id="cine" hidden><div class="top"></div><div class="cap"><b></b><p></p><small>toque para continuar</small></div><button id="skip">Pular cena ››</button></div>
 <div id="boot" hidden style="position:fixed;left:6vw;right:6vw;bottom:8vh;letter-spacing:.3em;text-transform:uppercase;font-size:16px;white-space:pre-wrap;z-index:9">carregando…</div>
 <script>
 // funções que o WebView antigo (antes do Chrome 92/93) não tem

@@ -7,6 +7,7 @@ import { Audio } from './audio.js';
 import { UI, DEFAULTS } from './ui.js';
 import { hash } from './rng.js';
 import { Reflection } from './wet.js';
+import { Game, newSave } from './game.js';
 import { Post } from './post.js';
 
 const SAVE = 'elgta7';
@@ -18,12 +19,11 @@ class App {
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { /* primeira vez */ }
     const d = DEFAULTS(), s = stored.settings || {};
-    this.data = { worlds: stored.worlds || [], last: stored.last || null };
+    this.data = { save: stored.game || null };
     this.settings = { ...d, ...s, volumes: { ...d.volumes, ...s.volumes }, layout: { ...d.layout, ...s.layout }, layoutVersion: d.layoutVersion };
     if ((s.layoutVersion || 1) < d.layoutVersion) this.settings.layout = d.layout; // novos botões: reorganiza
 
     if (localStorage.getItem(SAVE + 'boot')) Object.assign(this.settings, { res: 50, aa: 0, pbr: false, bloom: false, rays: false, shadows: false, blur: false, reflect: false });
-    if (stored.gen !== 2) for (const w of this.data.worlds) delete w.x; // cidade nova: volta ao ponto de partida
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
@@ -56,46 +56,51 @@ class App {
     };
 
     this.applySettings();
-    const last = this.data.worlds.find((w) => w.id === this.data.last);
-    this.loadWorld(last || { seed: String(Math.floor(Math.random() * 1e9)) });
+    this.loadWorld();
     this.ui.show('main');
     this.refreshHud();
     requestAnimationFrame((t) => this.frame(t));
   }
 
   save() {
-    if (this.playing && this.current) {
-      const p = this.player;
-      Object.assign(this.current, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hour: this.hour, played: Date.now() });
+    if (this.playing && this.game) {
+      const p = this.player, s = this.game.save;
+      s.hour = this.hour;
+      if (!this.game.cut) s.pos = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+      this.data.save = s;
     }
-    try { localStorage.setItem(SAVE, JSON.stringify({ ...this.data, gen: 2, settings: this.settings })); } catch { /* sem espaço */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ game: this.data.save, settings: this.settings })); } catch { /* sem espaço */ }
   }
 
-  loadWorld(w) {
-    this.world?.dispose();
-    this.sky.wet = null;
-    this.world = new World(this.scene, w.seed, this.optim());
+  // mapa fixo: a cidade é sempre Porto Palma
+  loadWorld() {
+    this.world = new World(this.scene, 'porto-palma', this.optim());
     this.world.radius = this.settings.view;
     this.world.setPbr(this.settings.pbr);
-    const p = this.player, at = w.x != null ? w : this.world.spawn;
-    Object.assign(p, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: w.x != null ? w.yaw : 0.45, pitch: w.pitch ?? 0 });
-    this.world.update(p.x, p.z, true);
-    this.hour = w.hour ?? 17.7;
+    const pos = this.data.save?.pos, at = pos || this.world.spawn;
+    Object.assign(this.player, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: pos?.yaw ?? 0.45, pitch: 0 });
+    this.world.update(this.player.x, this.player.z, true);
+    this.hour = this.data.save?.hour ?? 17.7;
     this.district = null;
   }
 
   optim() { const s = this.settings; return { frustum: s.frustum, occlusion: s.occlusion, lod: s.lod, impostor: s.impostor, bake: s.bake, quant: s.quant }; }
 
-  create(name, seed) {
-    const w = { id: Date.now().toString(36), name: name || `Mundo ${this.data.worlds.length + 1}`, seed: seed || String(Math.floor(Math.random() * 1e9)), played: Date.now() };
-    this.data.worlds.push(w);
-    this.play(w);
+  newGame() {
+    this.data.save = null;
+    this.play(true);
   }
 
-  play(w) {
-    this.loadWorld(w);
-    this.current = w; this.data.last = w.id;
+  play(fresh) {
+    this.game?.dispose();
+    const save = this.data.save ||= newSave();
+    const pos = save.pos || this.world.spawn;
+    Object.assign(this.player, { x: pos.x, y: pos.y || 0, z: pos.z, vy: 0, yaw: pos.yaw ?? -Math.PI / 2, pitch: 0 });
+    this.hour = save.hour;
+    this.world.update(pos.x, pos.z, true);
+    this.game = new Game(this, save);
     this.resume();
+    if (fresh) this.game.startMission();
     this.save();
   }
 
@@ -109,19 +114,15 @@ class App {
     if (!this.playing || this.ui.open) return;
     this.save(); this.input.release();
     this.input.lock(false);
+    this.audio.quiet();
     this.ui.show('pause');
     this.refreshHud();
   }
 
   quit() {
-    this.save(); this.playing = false; this.current = null;
+    this.save(); this.playing = false;
+    this.game?.dispose(); this.game = null; this.audio.quiet();
     this.ui.show('main'); this.refreshHud();
-  }
-
-  remove(id) {
-    this.data.worlds = this.data.worlds.filter((w) => w.id !== id);
-    if (this.data.last === id) this.data.last = null;
-    this.save();
   }
 
   onDevice() {
@@ -156,9 +157,11 @@ class App {
     if (!$('touch').hidden) this.input.applyLayout($('touch'));
     const hints = $('hints');
     hints.hidden = !(inGame && dev !== 'touch');
+    if (!inGame) $('prompt').hidden = true;
+    $('cine').style.visibility = this.ui.open ? 'hidden' : '';
     hints.innerHTML = (dev === 'pad'
-      ? [['A', 'Pular'], ['R2', 'Correr'], ['B', 'Agachar'], ['L2', 'Aproximar'], ['R3', 'Nivelar'], ['☰', 'Pausa']]
-      : [['Espaço', 'Pular'], ['Shift', 'Correr'], ['C', 'Agachar'], ['Z', 'Aproximar'], ['V', 'Nivelar'], ['Esc', 'Pausa']])
+      ? [['Y', 'Interagir'], ['A', 'Pular'], ['R2', 'Correr'], ['B', 'Agachar'], ['L2', 'Aproximar'], ['R3', 'Nivelar'], ['☰', 'Pausa']]
+      : [['E', 'Interagir'], ['Espaço', 'Pular'], ['Shift', 'Correr'], ['C', 'Agachar'], ['Z', 'Aproximar'], ['V', 'Nivelar'], ['Esc', 'Pausa']])
       .map(([k, t]) => `<span><i>${k}</i>${t}</span>`).join('');
     hints.classList.remove('fade'); void hints.offsetWidth; hints.classList.add('fade');
     if (!inGame) $('toast').classList.remove('show');
@@ -197,18 +200,15 @@ class App {
     else if (s.time === 'ciclo') { if (!paused) this.hour = (this.hour + (dt * 24) / 10800) % 24; }
     else this.hour = FIXED_HOURS[s.time];
 
+    let staged = false;
     if (this.playing && !this.ui.open) {
-      const k = (s.sens / 5) * (input.zoomed ? 0.45 : 1);
-      p.look(input.lookX * k, input.lookY * k * (s.invertY ? -1 : 1));
-      if (input.levelPressed) p.pitch = 0;
-      p.update(dt, this.world, input, {
-        jump: () => this.audio.footstep(0.6), land: () => this.audio.footstep(1.2), step: (v) => this.audio.footstep(v),
-      });
+      this.game.update(dt, input);
       input.consume();
       if ((this.saveTimer += dt) > 5) { this.saveTimer = 0; this.save(); }
     }
-    p.apply(this.camera);
-    const fov = s.fov * (this.playing && input.zoomed ? 0.45 : 1);
+    staged = this.playing && this.game?.camera(this.camera, dt);
+    if (!staged) p.apply(this.camera);
+    const fov = this.game?.cut ? 48 : s.fov * (this.playing && input.zoomed ? 0.45 : 1);
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 10); this.camera.updateProjectionMatrix(); }
     if (!this.playing) { // menu: a câmera passeia devagar
       this.camera.position.y = 6.5 + Math.sin(now / 9000) * 1.2;
@@ -222,7 +222,7 @@ class App {
 
     const district = this.world.district(Math.floor(p.x / SIZE), Math.floor(p.z / SIZE));
     this.audio.district = district;
-    if (district !== this.district && this.playing && !this.ui.open) {
+    if (district !== this.district && this.playing && !this.ui.open && !this.game.cut) {
       this.district = district;
       const h = Math.floor(this.hour), m = String(Math.floor((this.hour % 1) * 60)).padStart(2, '0');
       this.toast(DISTRICT_NAMES[district], `${h}:${m}`);
@@ -238,7 +238,7 @@ class App {
     const dyaw = Math.atan2(Math.sin(r.y - (this.yaw0 ?? r.y)), Math.cos(r.y - (this.yaw0 ?? r.y))), dpitch = r.x - (this.pitch0 ?? r.x);
     this.yaw0 = r.y; this.pitch0 = r.x;
     const clamp = (v) => Math.max(-0.035, Math.min(0.035, v));
-    if (s.blur && this.playing && !this.ui.open) m.set(clamp((-dyaw / (vfov * this.camera.aspect)) * 0.7), clamp((-dpitch / vfov) * 0.7)); else m.set(0, 0);
+    if (s.blur && this.playing && !this.ui.open && !staged) m.set(clamp((-dyaw / (vfov * this.camera.aspect)) * 0.7), clamp((-dpitch / vfov) * 0.7)); else m.set(0, 0);
     if (s.reflect && (this.sky.wet > 0.02 || this.world.hasWater)) {
       const hide = [this.sky.rainMesh, this.world.pools.light, this.world.pools.grass];
       for (const c of this.world.chunks.values()) {
@@ -267,5 +267,7 @@ intro.addEventListener('pointerdown', finish);
 addEventListener('keydown', finish);
 setTimeout(() => {
   // em file:// o navegador esconde o texto do erro; capturando aqui ele aparece
+  $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); window.app?.game?.interact(); });
+  $('cine').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const g = window.app?.game; if (e.target.id === 'skip') g?.endCut(); else g?.advance(); });
   try { window.app = new App(); ready = true; setTimeout(finish, Math.max(0, 7600 - (performance.now() - born))); } catch (e) { intro.remove(); window.onerror(`${e.message}\n${e.stack || ''}`, '', 0); }
 }, 900);

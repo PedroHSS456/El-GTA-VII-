@@ -9,7 +9,7 @@ const stick = (x, y, curve = 1) => { const m = Math.hypot(x, y); if (m < DEAD) r
 export const PADS = [
   { id: 'ls', label: '', stick: true, name: 'Analógico esquerdo' }, { id: 'rs', label: '', stick: true, name: 'Analógico direito' },
   { id: 'a', label: 'A', hint: 'Pular' }, { id: 'b', label: 'B', hint: 'Agachar' },
-  { id: 'x', label: 'X', hint: 'Correr' }, { id: 'y', label: 'Y', hint: 'Nivelar visão' },
+  { id: 'x', label: 'X', hint: 'Correr' }, { id: 'y', label: 'Y', hint: 'Interagir' },
   { id: 'l1', label: 'L1', hint: 'Agachar', w: 1.8 }, { id: 'l2', label: 'L2', hint: 'Aproximar a visão', w: 1.8 },
   { id: 'r1', label: 'R1', hint: 'Pular', w: 1.8 }, { id: 'r2', label: 'R2', hint: 'Correr', w: 1.8 },
   { id: 'l3', label: 'L3', hint: 'Manter correndo' }, { id: 'r3', label: 'R3', hint: 'Nivelar visão' },
@@ -29,7 +29,7 @@ export class Input {
   constructor(app) {
     this.app = app; this.device = 'ontouchstart' in window ? 'touch' : 'kbm';
     this.keys = new Set(); this.moveX = 0; this.moveY = 0; this.lookX = 0; this.lookY = 0;
-    this.run = false; this.runLock = false; this.zoom = false; this.crouch = false; this.jumpPressed = false; this.levelPressed = false;
+    this.run = false; this.runLock = false; this.zoom = false; this.crouch = false; this.jumpPressed = false; this.levelPressed = false; this.interactPressed = false;
     this.touch = { move: [0, 0], look: [0, 0], held: new Set() };
     this.pad = { axes: [0, 0, 0, 0], buttons: 0 }; this.prevPad = 0; this.repeat = 0;
     this.nativePadCount = 0;
@@ -87,6 +87,7 @@ export class Input {
     if (e.code === 'Space') this.jumpPressed = true;
     if (e.code === 'KeyC') this.crouch = !this.crouch;
     if (e.code === 'KeyV') this.levelPressed = true;
+    if (e.code === 'KeyE') this.interactPressed = true;
     if (e.code === 'Escape' || e.code === 'KeyP') this.app.pause();
   }
 
@@ -94,7 +95,8 @@ export class Input {
     this.vibrate();
     if (id === 'a' || id === 'r1') this.jumpPressed = true;
     if (id === 'b' || id === 'l1') this.crouch = !this.crouch;
-    if (id === 'y' || id === 'r3') this.levelPressed = true;
+    if (id === 'r3') this.levelPressed = true;
+    if (id === 'y') this.interactPressed = true;
     if (id === 'l3') this.runLock = !this.runLock;
     document.querySelector('.pad[data-id=l3]')?.classList.toggle('lock', this.runLock);
     if (id === 'start') this.app.pause();
@@ -197,12 +199,13 @@ export class Input {
       if (hit(0)) ui.nav('ok');
       if (hit(1)) ui.nav('back');
       if (hit(9)) ui.nav('start');
-      this.lookX = this.lookY = 0; this.jumpPressed = false;
+      this.lookX = this.lookY = 0; this.jumpPressed = this.interactPressed = false;
       return;
     }
     if (hit(0) || hit(5)) this.jumpPressed = true;
     if (hit(1) || hit(4)) this.crouch = !this.crouch;
-    if (hit(3) || hit(11)) this.levelPressed = true;
+    if (hit(11)) this.levelPressed = true;
+    if (hit(3)) this.interactPressed = true;
     if (hit(10)) this.runLock = !this.runLock;
     if (hit(9)) this.app.pause();
 
@@ -216,5 +219,5 @@ export class Input {
     this.lookY += (ry * 2.2 + this.touch.look[1] * 1.9) * dt;
   }
 
-  consume() { this.lookX = this.lookY = 0; this.jumpPressed = this.levelPressed = false; }
+  consume() { this.lookX = this.lookY = 0; this.jumpPressed = this.levelPressed = this.interactPressed = false; }
 }

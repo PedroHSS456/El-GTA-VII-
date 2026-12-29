@@ -34,11 +34,26 @@ export function trimMaterial() {
   for (let x = 0; x < 1024; x += 16) { rect('#c9c4bd', x, 896, 7, 128); rect('#f1eee8', x + 7, 896, 5, 128); }
   for (let i = 0; i < 900; i++) { g.globalAlpha = 0.05; rect('#4a4038', r() * 1024, r() * 1024, r.range(2, 14), r.range(2, 40)); }
   const tex = (cv) => { const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(color), emissive: 0xffffff, emissiveMap: tex(light) });
+  // normal map tirado do próprio desenho: claro = saliente, vidro = fundo
+  const bumps = make(), bg = bumps.getContext('2d'), src = g.getImageData(0, 0, 1024, 1024).data, out = bg.createImageData(1024, 1024);
+  const hgt = (x, y) => { const i = (((y + 1024) % 1024) * 1024 + ((x + 1024) % 1024)) * 4; return (src[i] * 0.3 + src[i + 1] * 0.6 + src[i + 2] * 0.1) / 255; };
+  for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+    const dx = (hgt(x - 2, y) - hgt(x + 2, y)) * 2.2, dy = (hgt(x, y + 2) - hgt(x, y - 2)) * 2.2, l = Math.hypot(dx, dy, 1), i = (y * 1024 + x) * 4;
+    out.data[i] = 127.5 + (dx / l) * 127; out.data[i + 1] = 127.5 + (dy / l) * 127; out.data[i + 2] = 127.5 + 127 / l; out.data[i + 3] = 255;
+  }
+  bg.putImageData(out, 0, 0);
+  const normal = tex(bumps); normal.colorSpace = THREE.NoColorSpace;
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(color), emissive: 0xffffff, emissiveMap: tex(light), normalMap: normal });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { lamps: wet.lamps, skyTop: env.top, skyLow: env.low });
     s.vertexShader = 'varying vec3 tW, tN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntW = position; tN = normal;');
-    s.fragmentShader = 'uniform float lamps; uniform vec3 skyTop, skyLow; varying vec3 tW, tN;\n' + s.fragmentShader
+    s.fragmentShader = `uniform float lamps; uniform vec3 skyTop, skyLow; varying vec3 tW, tN;
+      float tHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float tNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+        return mix(mix(mix(tHash(i), tHash(i+vec3(1,0,0)), f.x), mix(tHash(i+vec3(0,1,0)), tHash(i+vec3(1,1,0)), f.x), f.y),
+                   mix(mix(tHash(i+vec3(0,0,1)), tHash(i+vec3(1,0,1)), f.x), mix(tHash(i+vec3(0,1,1)), tHash(i+vec3(1,1,1)), f.x), f.y), f.z); }
+    ` + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .84 + .22 * tNoise(tW * .45) + .1 * tNoise(tW * 3.1); // manchas e granulado')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= lamps * 1.5;')
       .replace('#include <opaque_fragment>', `
         vec4 tex = texture2D(map, vMapUv); // vidro (azul escuro) reflete o céu
