@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as K from './kit.js';
+import { PROP_MATERIAL_PRESETS } from './props.js';
 import { wetInject, lampInject, waterMaterial } from './wet.js';
 import { pbrMaterial, prepare, isReady } from './pbr.js';
 import { noiseInject } from './noise.js';
@@ -101,8 +102,39 @@ export class World {
       }
     }
     pool('light', new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), this.beams, CAP.lamp, false);
+    this.applyMaterialPresets();
     const white = new THREE.Color(1, 1, 1);
     for (const n of ['sedan', 'sport', 'truck', 'sedan^', 'sport^', 'truck^']) for (let i = 0; i < this.pools[n].instanceMatrix.count; i++) this.pools[n].setColorAt(i, white);
+  }
+
+  setMaterialSystem(system) {
+    this.materialSystem = system;
+    const presets = { ...PROP_MATERIAL_PRESETS, ...K.VEHICLE_MATERIAL_PRESETS };
+    this.materialPresets = {};
+    this.materialSystemReady = Promise.all(Object.entries(presets).map(async ([kind, presetName]) => {
+      const preset = system.constructor.Presets[presetName];
+      if (!preset) return;
+      const cfg = preset(0xffffff);
+      cfg.name = 'world_' + presetName;
+      cfg.color = 0xffffff;
+      cfg.vertexColors = true;
+      if (presetName === 'foliage') cfg.side = THREE.DoubleSide;
+      const material = await system.create(cfg);
+      this.materialPresets[kind] = material;
+    })).then(() => this.applyMaterialPresets()).catch((error) => {
+      console.warn('[World] Não foi possível preparar materiais PBR:', error);
+    });
+    return this.materialSystemReady;
+  }
+
+  applyMaterialPresets() {
+    if (!this.materialPresets) return;
+    for (const [poolName, pool] of Object.entries(this.pools)) {
+      if (poolName.endsWith('*') || poolName.endsWith('~') || poolName === 'light') continue;
+      const kind = poolName.replace('^', '');
+      const material = this.materialPresets[kind];
+      if (material) pool.material = material;
+    }
   }
 
   setPbr(on) {
@@ -463,7 +495,7 @@ export class World {
 
   drop(key, c) { this.scene.remove(c.group); c.group.children.forEach((m) => m.geometry.dispose()); this.chunks.delete(key); this.dirty = true; }
   dropPools() {
-    for (const p of Object.values(this.pools)) { p.geometry.dispose(); if (p.material.map && p.material !== this.beams) { p.material.map.dispose(); p.material.dispose(); } p.dispose(); }
+    for (const p of Object.values(this.pools)) { p.geometry.dispose(); if (!p.material.userData?.materialSystem && p.material.map && p.material !== this.beams) { p.material.map.dispose(); p.material.dispose(); } p.dispose(); }
     this.scene.remove(this.group);
   }
   dispose() {
