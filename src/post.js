@@ -44,7 +44,6 @@ export class Post {
       uniform mat4 inverseProjection, cameraWorld, previousViewProjection;
       uniform vec2 resolution;
       uniform float historyValid, strength;
-      varying vec2 vUv;
       void main() {
         vec4 current = texture2D(currentFrame, vUv);
         if (historyValid < 0.5) { gl_FragColor = current; return; }
