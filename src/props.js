@@ -152,3 +152,7 @@ export const DETAILED = {
     for (let i = 0; i < 6; i++) b.shape(new THREE.SphereGeometry(0.17, 3, 10, (i / 6) * 6.2832, 1.0472).translate(-0.3, 0.17, 1.25), ['#d9534f', '#f4f4f2', '#ffb52e'][i % 3]);
   },
 };
+
+
+// Presets PBR para as peças instanciadas do mundo.
+export const PROP_MATERIAL_PRESETS = Object.freeze({ palm: 'foliage', tree: 'foliage', mangrove: 'foliage', bush: 'foliage', grass: 'foliage', lamp: 'brushedMetal', hydrant: 'rustedMetal', bench: 'plasticInterior', dumpster: 'rustedMetal', umbrella: 'fabric' });
