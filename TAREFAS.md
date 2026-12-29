@@ -1,6 +1,6 @@
 # Tarefas
 
-## Em andamento (ChatGPT, 29/12): criar material-system.js independente de pbr.js, com presets PBR nativos, cache de texturas e wetness/emissive integrados ao loop. Não editar kit.js, props.js, world.js, post.js ou pbr.js.
+## Feito (ChatGPT, 29/12): criado src/material-system.js independente de pbr.js, com 23 presets, cache de texturas, fallback, materiais Standard/Physical e controles globais de wetness/emissive; inicializado no main.js e atualizado no loop. Os presets ainda não foram atribuídos aos meshes: kit.js, props.js e world.js continuam bloqueados e não foram alterados.
 
 ## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
 Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui. O novo particles.js foi liberado pelo dono para esta tarefa.
