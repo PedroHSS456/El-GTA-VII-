@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { SSAO } from './ssao.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-const pass = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + frag, uniforms, depthTest: false, depthWrite: false });
+const pass = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;
+' + frag, uniforms, depthTest: false, depthWrite: false });
 const target = (opt = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...opt });
 
 export class Post {
@@ -29,7 +30,8 @@ export class Post {
         gl_FragColor = vec4(c, 1.); }`, { map: { value: null }, step: { value: new THREE.Vector2() } });
 
     this.bright = pass(`uniform sampler2D map; uniform float limit;
-      void main(){ vec3 c = texture2D(map, vUv).rgb;\n        float ao = texture2D(aoMap, vUv).r; c *= mix(1.0, ao, aoStrength); float m = max(c.r, max(c.g, c.b));
+      void main(){ vec3 c = texture2D(map, vUv).rgb;
+        float ao = texture2D(aoMap, vUv).r; c *= mix(1.0, ao, aoStrength); float m = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(limit, limit + .8, m), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
 
     // marcha em direção ao sol somando só o céu visível (o que não tem geometria na frente)
@@ -120,9 +122,15 @@ export class Post {
     this.tmp = new THREE.Vector3(); this.size = new THREE.Vector2();
   }
 
-  setSamples(n) { if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } }\n\n  dispose() { this.ssao.dispose(); }
+  setSamples(n) { if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } }
 
-  setSSAOQuality(q) { this.ssao.setQuality(q); }\n  setSSAOIntensity(v) { this.ssao.setIntensity(v); }\n  setSSAORadius(v) { this.ssao.setRadius(v); }\n\n  resize() {
+  dispose() { this.ssao.dispose(); }
+
+  setSSAOQuality(q) { this.ssao.setQuality(q); }
+  setSSAOIntensity(v) { this.ssao.setIntensity(v); }
+  setSSAORadius(v) { this.ssao.setRadius(v); }
+
+  resize() {
     this.renderer.getDrawingBufferSize(this.size);
     const w = this.size.x, h = this.size.y;
     this.main.setSize(w, h);
