@@ -1,6 +1,7 @@
 // Pós-processamento leve para celular: bloom das luzes, raios de sol volumétricos e correção de cor.
 // Na qualidade "Baixa" nada disso roda.
 import * as THREE from 'three';
+import { SSAO } from './ssao.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const pass = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + frag, uniforms, depthTest: false, depthWrite: false });
@@ -9,6 +10,7 @@ const target = (opt = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.Hal
 export class Post {
   constructor(renderer) {
     this.renderer = renderer;
+    this.ssao = new SSAO(renderer);
     this.main = target({ depthBuffer: true, samples: 0, depthTexture: new THREE.DepthTexture(4, 4) });
     this.historyA = target(); this.historyB = target();
     this.historyRead = this.historyA; this.historyWrite = this.historyB;
@@ -27,7 +29,7 @@ export class Post {
         gl_FragColor = vec4(c, 1.); }`, { map: { value: null }, step: { value: new THREE.Vector2() } });
 
     this.bright = pass(`uniform sampler2D map; uniform float limit;
-      void main(){ vec3 c = texture2D(map, vUv).rgb; float m = max(c.r, max(c.g, c.b));
+      void main(){ vec3 c = texture2D(map, vUv).rgb;\n        float ao = texture2D(aoMap, vUv).r; c *= mix(1.0, ao, aoStrength); float m = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(limit, limit + .8, m), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
 
     // marcha em direção ao sol somando só o céu visível (o que não tem geometria na frente)
@@ -79,7 +81,7 @@ export class Post {
         historyValid: { value: 0 }, strength: { value: 0.82 } });
 
     this.final = pass(`uniform sampler2D map, bloomA, bloomB, rays; uniform vec3 sunColor, shadowTint, lightTint; uniform vec2 px, motion; uniform float fxaa;
-      uniform float bloom, shaft, sat, time, grade, wide; uniform int taps;
+      uniform float bloom, shaft, sat, time, grade, wide, aoStrength; uniform sampler2D aoMap; uniform int taps;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
       float luma(vec3 c){ return dot(c / (1. + c), vec3(.299, .587, .114)); }
       void main(){
@@ -111,17 +113,17 @@ export class Post {
         gl_FragColor = vec4(c, 1.); }`, {
       map: { value: this.main.texture }, bloomA: { value: this.a.texture }, bloomB: { value: this.c.texture }, rays: { value: this.rays.texture },
       sunColor: { value: new THREE.Color() }, shadowTint: { value: new THREE.Color() }, lightTint: { value: new THREE.Color() },
-      grade: { value: 1 }, wide: { value: 1 }, taps: { value: 6 }, px: { value: new THREE.Vector2() }, motion: { value: new THREE.Vector2() }, fxaa: { value: 0 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 },
+      grade: { value: 1 }, wide: { value: 1 }, taps: { value: 6 }, px: { value: new THREE.Vector2() }, motion: { value: new THREE.Vector2() }, fxaa: { value: 0 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 }, aoMap: { value: null }, aoStrength: { value: 0 },
     });
     this.tmp = new THREE.Vector3(); this.size = new THREE.Vector2();
   }
 
-  setSamples(n) { if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } }
+  setSamples(n) { if (this.main.samples !== n) { this.main.samples = n; this.main.dispose(); } }\n\n  dispose() { this.ssao.dispose(); }
 
-  resize() {
+  setSSAOQuality(q) { this.ssao.setQuality(q); }\n  setSSAOIntensity(v) { this.ssao.setIntensity(v); }\n  setSSAORadius(v) { this.ssao.setRadius(v); }\n\n  resize() {
     this.renderer.getDrawingBufferSize(this.size);
     const w = this.size.x, h = this.size.y;
-    this.main.setSize(w, h);
+    this.main.setSize(w, h);\n    this.ssao.resize();
     for (const t of [this.light, this.a, this.b, this.rays]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
     this.historyA.setSize(w, h); this.historyB.setSize(w, h);
     this.temporal.uniforms.resolution.value.set(w, h);
@@ -142,7 +144,7 @@ export class Post {
   render(scene, camera, sky, time, fx) {
     const r = this.renderer;
     r.setRenderTarget(this.main); r.render(scene, camera);
-    let sceneTexture = this.main.texture;
+    let sceneTexture = this.main.texture;\n    const aoTexture = this.ssao.render(this.main.depthTexture, camera);\n    this.final.uniforms.aoMap.value = aoTexture || this.main.texture;\n    this.final.uniforms.aoStrength.value = aoTexture ? (fx.ssao === 'off' ? 0 : 0.72) : 0;
     if (fx.temporal) {
       camera.updateMatrixWorld(true);
       this.currentViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
