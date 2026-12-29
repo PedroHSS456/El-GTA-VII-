@@ -94,6 +94,11 @@ export class Input {
 
   press(id) {
     this.vibrate();
+    if (this.app.ui.open) {
+      if (id === 'a' || id === 'y') this.app.ui.nav('ok');
+      else if (id === 'b') this.app.ui.nav('back');
+      return;
+    }
     if (this.app.game?.cut) { if (id === 'a' || id === 'y') this.interactPressed = true; if (id === 'b') this.cutSkipPressed = true; }
     else {
       if (id === 'a' || id === 'r1') this.jumpPressed = true;
@@ -191,6 +196,15 @@ export class Input {
   update(dt) {
     const { axes, buttons } = this.readPad();
     const down = buttons & ~this.prevPad; this.prevPad = buttons;
+    if (this.app.ui.open && this.device === 'touch') {
+      const [lx, ly] = this.touch.move;
+      const dir = Math.abs(lx) > 0.55 ? (lx < 0 ? 'left' : 'right') : Math.abs(ly) > 0.55 ? (ly < 0 ? 'up' : 'down') : null;
+      this.repeat -= dt;
+      if (!dir) { this.repeat = 0; this.lastDir = null; }
+      else if (this.repeat <= 0) { this.app.ui.nav(dir); this.repeat = this.lastDir === dir ? 0.16 : 0.34; this.lastDir = dir; }
+      this.lookX = this.lookY = 0;
+      return;
+    }
     const has = (i) => (buttons >> i) & 1, hit = (i) => (down >> i) & 1;
     const [lx, ly] = stick(axes[0], axes[1]), [rx, ry] = stick(axes[2], axes[3], 1.7);
     const ui = this.app.ui;
