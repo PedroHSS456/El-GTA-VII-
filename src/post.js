@@ -86,6 +86,8 @@ export class Post {
       float luma(vec3 c){ return dot(c / (1. + c), vec3(.299, .587, .114)); }
       void main(){
         vec3 c = texture2D(map, vUv).rgb;
+        float ambientOcclusion = texture2D(aoMap, vUv).r;
+        c *= mix(1.0, ambientOcclusion, aoStrength);
         if (fxaa > .5) { // suaviza só onde há degrau
           float m = luma(c), nw = luma(texture2D(map, vUv + px*vec2(-1,-1)).rgb), ne = luma(texture2D(map, vUv + px*vec2(1,-1)).rgb),
             sw = luma(texture2D(map, vUv + px*vec2(-1,1)).rgb), se = luma(texture2D(map, vUv + px*vec2(1,1)).rgb);
