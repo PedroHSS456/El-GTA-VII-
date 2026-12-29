@@ -154,19 +154,31 @@ export class UI {
     const lv = (label, key, text) => help(this.level(label, key), text);
     const info = (label, text) => { const n = el('div', 'row info'); const l = el('span', 'label', label); l.append(el('small', '', text)); n.append(l, el('span', 'fixed', 'sempre ligado')); this.list.append(n); };
     if (tabs[this.tab] === 'Tela') {
-      help(this.choice('Limite de FPS', [[30, '30'], [40, '40'], [45, '45'], [60, '60'], [0, 'Destravado']], ...set('fps')), 'limita o ritmo de quadros');
+      help(this.slider('Resolução', 50, 100, 5, ...set('res'), pct), 'menor = mais FPS, imagem mais suave');
+      help(this.choice('Travar FPS', [[30, '30'], [40, '40'], [45, '45'], [60, '60'], [0, 'Destravado']], ...set('fps')), 'fixa o ritmo e esquenta menos');
       this.toggle('Mostrar FPS', 'showFps');
+      this.slider('Distância de visão', 2, 6, 1, ...set('view'), (v) => `${v * 48} m`);
       this.slider('Campo de visão', 55, 100, 5, ...set('fov'), (v) => `${v}°`);
     } else if (tabs[this.tab] === 'Gráficos') {
-      const labels = { off: 'Desligado', low: 'Baixo', medium: 'Médio', high: 'Alto' };
-      const n = el('div', 'row info'), l = el('span', 'label', 'Perfil gráfico');
-      l.append(el('small', '', 'Os efeitos são ajustados pelo perfil de desempenho.'));
-      n.append(l, el('span', 'fixed', labels[s.optimization || 'medium'])); this.list.append(n);
+      lv('Reflexos', 'reflect', 'poças, mar e asfalto molhado');
+      lv('Sombras', 'shadows', 'sombras suaves do sol');
+      lv('Brilho das luzes', 'bloom', 'bloom em neon e janelas');
+      lv('Cor de cinema', 'grading', 'color grading');
+      this.choice('Oclusão ambiente (SSAO)', [['off', 'Desligado'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']], () => s.ssao || 'medium', (v) => { s.ssao = v; this.app.applySettings(); });
+      help(this.slider('Intensidade SSAO', 0, 2.5, 0.1, () => s.ssaoIntensity ?? 1, (v) => { s.ssaoIntensity = v; this.app.post.setSSAOIntensity(v); }), 'escurece cantos e contatos entre objetos' );
+      help(this.slider('Raio SSAO', 1, 8, 0.5, () => s.ssaoRadius ?? 3, (v) => { s.ssaoRadius = v; this.app.post.setSSAORadius(v); }), 'alcance da oclusão em pixels');
+      this.button(this.more ? 'Ocultar opções avançadas' : 'Opções avançadas', () => { this.more = !this.more; this.render(false); });
+      if (this.more) {
+        lv('Texturas PBR', 'pbr', 'relevo e brilho nos materiais');
+        lv('Raios de sol', 'rays', 'luz volumétrica');
+        lv('Borrão de movimento', 'blur', 'motion blur ao girar a câmera');
+        help(this.choice('Serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa')), 'suaviza as bordas (antialiasing)');
+      }
     } else if (tabs[this.tab] === 'Desempenho') {
       const item = this.choice('Otimização', [['off', 'Não'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']],
         () => s.optimization || 'medium',
         (v) => { this.app.optimizer.apply(v); queueMicrotask(() => this.render(false)); });
-      help(item, 'controla resolução, distância, sombras, reflexos, SSAO, pós-processamento, LOD e chuva');
+      help(item, 'ajusta resolução, distância, LOD, impostores, processamento e quantidade de partículas');
       const note = el('div', 'row info'), label = el('span', 'label', 'Ajuste dinâmico');
       label.append(el('small', '', 'Reduz a resolução interna gradualmente quando o jogo fica pesado e recupera quando há folga.'));
       note.append(label, el('span', 'fixed', 'Automático')); this.list.append(note);
