@@ -208,7 +208,7 @@ export class Input {
     if (this.app.game?.cut) { if (hit(1)) this.cutSkipPressed = true; else if (hit(0)) this.interactPressed = true; this.lookX = this.lookY = 0; return; }
     if (hit(0) || hit(5)) this.jumpPressed = true;
     if (hit(1) || hit(4)) this.crouch = !this.crouch;
-    if (hit(11)) this.levelPressed = true;
+    if (hit(11)) this.app.settings.thirdPerson = !this.app.settings.thirdPerson;
     if (hit(3)) this.interactPressed = true;
     if (hit(10)) this.runLock = !this.runLock;
     if (hit(9)) this.app.pause();
