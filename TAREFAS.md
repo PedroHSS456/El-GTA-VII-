@@ -1,9 +1,9 @@
 # Tarefas
 
-## Em andamento (ChatGPT, 29/12 17h): integrar reprojeção temporal por profundidade e movimento de câmera em post.js, com opção desligada por padrão. Não implementar vetores por objeto nem alterar world.js.
+## Em andamento (ChatGPT, 29/12): integrar sistema de partículas renderizado por GPU em particles.js, com chuva integrada ao clima e presets reutilizáveis. Manter WebGL1/Chrome 85 e limites seguros para celular. Não editar kit.js, props.js, world.js, post.js ou pbr.js.
 
 ## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
-Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui.
+Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui. O novo particles.js foi liberado pelo dono para esta tarefa.
 
 ## Pendente (pedido em 29/12)
 1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás,
@@ -16,7 +16,7 @@ Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui.
 
 ## Ainda não existe / não confirmado
 - Armas e combate. Salvar no meio da missão (hoje ela recomeça).
-- FPS no celular depois dos modelos novos (v0.1.19), som e controle físico: nunca testados em aparelho.
+- FPS no celular depois dos modelos novos, som e controle físico: nunca testados em aparelho.
   Se pesar, reduzir o `NEAR` do `world.js` conforme o ajuste "Level of detail".
 
 ## Feito (resumo)
