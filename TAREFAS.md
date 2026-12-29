@@ -1,5 +1,8 @@
 # Tarefas
 
+## Em andamento (Claude original, 29/12 14h): modelos, mapa finito, erosão, AO, partículas, bloom, reprojeção
+Não mexer em kit.js, props.js, world.js, post.js, pbr.js até sair daqui.
+
 ## Pendente (pedido em 29/12, ainda não começado no código)
 1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás,
    sem atravessar parede, também dirigindo. Sugestão: R3 alterna 1ª/3ª pessoa (hoje R3 nivela a visão)
