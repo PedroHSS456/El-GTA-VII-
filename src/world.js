@@ -67,7 +67,7 @@ export class World {
     this.atlas = signAtlas();
     this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
     this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.beams = new THREE.MeshBasicMaterial({ color: 0xffb060, map: glowDisc(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    this.beams = new THREE.MeshBasicMaterial({ color: 0xffb060, map: glowDisc(), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.buildPools();
     this.spawn = { x: (this.coast + 1) * SIZE + 5.2, z: SIZE / 2 };
     this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.seen = new THREE.Matrix4();

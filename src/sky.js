@@ -36,7 +36,7 @@ export class Sky {
     this.top = new THREE.Color(); this.low = new THREE.Color(); this.tmp = new THREE.Color();
     this.night = 0; this.rain = 0; this.dropScale = 1; this.wet = null; this.lamps = 0; this.golden = 0; this.shaft = 0; this.sunDir = new THREE.Vector3(0, 1, 0); this.scene = scene;
     scene.background = this.low;
-    scene.fog = new THREE.Fog(0xffffff, 40, 150);
+    scene.fog = new THREE.FogExp2(0xffffff, 0.01);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1);
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
     env.top.value = this.top; env.low.value = this.low;
@@ -136,7 +136,7 @@ export class Sky {
     this.top.lerp(this.tmp, gray); this.low.lerp(this.tmp, gray);
     const fog = world.scene.fog;
     fog.color.copy(this.low);
-    fog.near = viewDist * (0.45 - this.rain * 0.25); fog.far = viewDist * (1 - this.rain * 0.15);
+    fog.density = (1.6 + this.rain * 0.8) / viewDist; // mais densa na chuva; some com a borda do mundo
     this.sun.color.set(a[3]).lerp(this.tmp.set(b[3]), t);
     this.sun.intensity = mix(4) * (1 - this.rain * 0.55);
     this.hemi.intensity = mix(5) * (1 - this.rain * 0.15);
