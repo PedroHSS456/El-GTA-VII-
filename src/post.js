@@ -125,7 +125,8 @@ export class Post {
   setSSAOQuality(q) { this.ssao.setQuality(q); }\n  setSSAOIntensity(v) { this.ssao.setIntensity(v); }\n  setSSAORadius(v) { this.ssao.setRadius(v); }\n\n  resize() {
     this.renderer.getDrawingBufferSize(this.size);
     const w = this.size.x, h = this.size.y;
-    this.main.setSize(w, h);\n    this.ssao.resize();
+    this.main.setSize(w, h);
+    this.ssao.resize();
     for (const t of [this.light, this.a, this.b, this.rays]) t.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
     this.historyA.setSize(w, h); this.historyB.setSize(w, h);
     this.temporal.uniforms.resolution.value.set(w, h);
@@ -146,7 +147,8 @@ export class Post {
   render(scene, camera, sky, time, fx) {
     const r = this.renderer;
     r.setRenderTarget(this.main); r.render(scene, camera);
-    let sceneTexture = this.main.texture;\n    const aoTexture = this.ssao.render(this.main.depthTexture, camera);\n    this.final.uniforms.aoMap.value = aoTexture || this.main.texture;\n    this.final.uniforms.aoStrength.value = aoTexture ? (fx.ssao === 'off' ? 0 : 0.72) : 0;
+    let sceneTexture = this.main.texture;
+    const aoTexture = this.ssao.render(this.main.depthTexture, camera);\n    this.final.uniforms.aoMap.value = aoTexture || this.main.texture;\n    this.final.uniforms.aoStrength.value = aoTexture ? (fx.ssao === 'off' ? 0 : 0.72) : 0;
     if (fx.temporal) {
       camera.updateMatrixWorld(true);
       this.currentViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
