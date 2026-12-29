@@ -123,6 +123,7 @@ function car(b, kind, low) {
   }
   if (kind === 'truck') { for (const x of [-0.86, 0.86]) b.box(x, 0.98, -1.28, 0.12, 0.28, 1.9, WHITE); b.box(0, 0.98, -2.19, 1.7, 0.28, 0.1, WHITE); }
   if (kind === 'sport') { b.box(0, 1.1, -2.05, 1.7, 0.05, 0.28, DARK); for (const x of [-0.6, 0.6]) b.box(x, 0.94, -2.05, 0.06, 0.18, 0.1, DARK); }
+  const nose = lerp(deck, 2.2) - 0.2, tail = lerp(deck, -2.2) - 0.2;
   if (!low) { // limpadores, frisos, antena, retrovisor com espelho, escapamento duplo e setas
     for (const x of [-0.35, 0.3]) b.line(x, f0[1] + 0.03, f0[0] - 0.02, x + 0.45, f0[1] + 0.1, f0[0] - 0.12, DARK, 0.012);
     for (const s of [-1, 1]) {
@@ -130,10 +131,23 @@ function car(b, kind, low) {
       b.box(s * 0.74, lerp(deck, 2.15) - 0.18, 2.24, 0.14, 0.07, 0.05, '#ffb52e', { glow: true });
       for (const c of [-AXLE, AXLE]) for (let i = 0; i < 10; i++) { const q = (k) => [s * (lerp(WIDTH, c - Math.cos((k / 10) * Math.PI) * ARCH) + 0.012), 0.36 + Math.sin((k / 10) * Math.PI) * ARCH, c - Math.cos((k / 10) * Math.PI) * ARCH]; const o = (p) => [p[0], p[1] + 0.05, p[2]]; face(b, [q(i), q(i + 1), o(q(i + 1)), o(q(i))], DARK, [s, 0, 0]); }
     }
+    for (const s of [-1, 1]) {
+      for (const c of [-AXLE, AXLE]) { b.box(s * 0.925, 0.4, c - 0.14, 0.02, 0.13, 0.07, '#d9302a'); } // pinças de freio
+      b.box(s * 0.935, 0.27, 0, 0.09, 0.07, 1.82, '#17161b'); b.box(s * 0.985, 0.27, 0, 0.012, 0.018, 1.8, '#dfe2e4'); // saia com friso
+      b.box(s * 0.5, nose + 0.02, 2.33, 0.09, 0.07, 0.01, '#ffffff', { glow: true }); b.box(s * 0.37, nose + 0.035, 2.325, 0.08, 0.04, 0.012, '#8a8d91'); // lente do farol
+      b.box(s * 0.5, tail + 0.03, -2.292, 0.34, 0.025, 0.012, '#ffb0a0', { glow: true }); b.box(s * 0.25, tail + 0.01, -2.285, 0.07, 0.06, 0.012, '#f4f4f2', { glow: true }); // lanterna e ré
+      b.box(s * 0.6, 0.3, 2.3, 0.2, 0.05, 0.012, '#0d0c10'); // entradas de ar
+      b.line(s * 0.42, lerp(deck, 1.05) + 0.045, 1.05, s * 0.34, lerp(deck, 2.1) + 0.035, 2.1, '#b9bcc2', 0.006); // vinco do capô
+    }
+    b.box(0.958, 0.78, -1.05, 0.015, 0.13, 0.15, '#d9dbdf'); // tampa do tanque
+    b.box(0, nose + 0.045, 2.33, 0.09, 0.055, 0.01, '#dfe2e4'); // emblema
+    b.box(0, tail + 0.02, -2.29, 0.08, 0.07, 0.01, '#dfe2e4');
+    if (kind !== 'truck') b.box(0, r1[1] - 0.1, r1[0] - 0.06, 0.3, 0.03, 0.02, '#ff2a2a', { glow: true }); // terceira luz de freio
+    if (kind === 'sedan') b.roof(0, r1[1] + 0.06, r1[0] + 0.22, 0.05, 0.11, 0.24, DARK, DARK);
+    if (kind === 'truck') { for (let i = -3; i <= 3; i++) b.box(i * 0.22, lerp(deck, -1.3) + 0.04, -1.28, 0.06, 0.02, 1.7, '#8a8d91'); b.box(0, 0.3, -2.33, 0.12, 0.09, 0.16, '#34353c'); for (const x of [-0.7, 0.7]) b.box(x, 1.87, 0.2, 0.06, 0.07, 0.85, DARK); }
     b.line(0.5, lerp(deck, -1.9), -1.9, 0.5, lerp(deck, -1.9) + 0.55, -2.0, DARK, 0.008);
     b.cyl(0.5, 0.26, -2.24, 0.06, 0.06, 0.07, '#8a8d91', 10);
   }
-  const nose = lerp(deck, 2.2) - 0.2, tail = lerp(deck, -2.2) - 0.2;
   b.box(0, nose - 0.04, 2.29, 0.62, 0.17, 0.03, '#17161b'); for (let i = 0; i < 3; i++) b.box(0, nose - 0.01 + i * 0.05, 2.31, 0.56, 0.012, 0.01, '#8a8d91');
   for (const x of [-0.5, 0.5]) { b.box(x, nose, 2.28, 0.3, 0.11, 0.05, '#fff3c4', { glow: true }); b.box(x, tail, -2.26, 0.42, 0.1, 0.05, '#ff2a2a', { glow: true }); }
   b.box(0, 0.28, 2.21, 1.44, 0.13, 0.16, DARK); b.box(0, 0.32, -2.19, 1.6, 0.18, 0.14, DARK);
@@ -234,6 +248,13 @@ export function tower(b, r, w, d, floors, style, color, cell) {
     if (style !== 'glass' && f % 2 === 0) for (const x of [-w / 4, w / 4]) if (style !== 'deco' || Math.abs(x) > 1.6) balcony(n, x, fy + 0.05, d / 2, Math.min(2.4, w / 3));
     if ((f * 7 + Math.round(w)) % 3 === 0) aircon(n, w / 2, fy + 0.7, ((f % 3) - 1) * d * 0.22);
   }
+  // relevo da fachada: peitoris por andar e pilares entre os vãos
+  let top = 4 + low * fh;
+  for (let f = 0; f < low; f++) { const fy = 4 + f * fh; for (const [z, len] of [[d / 2 + 0.07, w], [-d / 2 - 0.07, w]]) n.box(0, fy + 0.66, z, len, 0.09, 0.16, '#e6e1d8'); for (const x of [-w / 2 - 0.07, w / 2 + 0.07]) n.box(x, fy + 0.66, 0, 0.16, 0.09, d, '#e6e1d8'); }
+  for (let x = -w / 2; x <= w / 2 + 0.01; x += w / Math.max(2, Math.round(w / 4))) { n.box(x, 4, d / 2 + 0.06, 0.22, top - 4, 0.14, '#f6f2ea'); n.box(x, 0, d / 2 + 0.09, 0.34, 3.8, 0.2, '#d7d5cf'); n.box(x, 0, d / 2 + 0.1, 0.42, 0.4, 0.24, '#8a867f'); }
+  for (const x of [-1.05, 1.05]) { n.box(x, 2.15, d / 2 + 0.16, 0.14, 0.26, 0.14, DARK); n.box(x, 2.19, d / 2 + 0.25, 0.09, 0.17, 0.05, '#ffcf8a', { glow: true }); }
+  n.box(1.65, 1.3, d / 2 + 0.12, 0.2, 0.32, 0.05, '#9aa3a8'); for (let i = 0; i < 4; i++) n.box(1.65, 1.36 + i * 0.06, d / 2 + 0.15, 0.1, 0.025, 0.012, DARK);
+  n.cyl(w / 2 - 0.7, 0, d / 2 + 0.5, 0.25, 0.3, 0.8, '#4f6f73', 14); n.cyl(w / 2 - 0.7, 0.8, d / 2 + 0.5, 0.32, 0.12, 0.14, DARK, 14);
   // telhado: ventiladores, dutos e antena
   for (const x of [-0.45, 0.45]) n.cyl(-cw / 4 + x, y + 2.4, -cd / 6, 0.34, 0.34, 0.1, '#5d6167', 12);
   n.box(0, y + 1.5, cd / 4, cw * 0.5, 0.22, 0.22, '#9aa3a8'); n.box(cw * 0.25, y + 1.5, cd / 4 - 0.6, 0.22, 0.22, 1.3, '#9aa3a8');
@@ -278,6 +299,17 @@ export function house(b, r, w, d, cell) {
     near.box(x, f * 2.9 + 0.5, d / 2 + 0.22, 1.2, 0.2, 0.24, '#6e4b37');
     for (let i = 0; i < 5; i++) { near.box(x - 0.48 + i * 0.24, f * 2.9 + 0.7, d / 2 + 0.22, 0.2, 0.12, 0.18, '#3f8a55'); near.box(x - 0.48 + i * 0.24, f * 2.9 + 0.82, d / 2 + 0.24, 0.07, 0.07, 0.07, ['#ff5c8a', '#ffd24a', '#f4f4f2'][i % 3]); }
   }
+  for (let f = 0; f < floors; f++) for (let x = 0.2; x < w / 2; x += 2) { // vidraça com caixilho e cortinas
+    const y = f * 2.9 + 0.84;
+    near.box(x, y, d / 2 + 0.035, 1.24, 1.34, 0.02, '#45627a');
+    for (const dx of [-0.6, 0, 0.6]) near.box(x + dx, y, d / 2 + 0.06, 0.05, 1.34, 0.03, '#f6f2ea'); for (const dy of [0, 0.66, 1.29]) near.box(x, y + dy, d / 2 + 0.065, 1.24, 0.05, 0.03, '#f6f2ea');
+    for (const dx of [-0.46, 0.46]) near.box(x + dx, y + 0.05, d / 2 + 0.05, 0.22, 1.22, 0.012, '#ffe2b8');
+  }
+  near.box(-w / 2 + 0.5, 1.75, d / 2 + 0.1, 0.13, 0.22, 0.12, DARK); near.box(-w / 2 + 0.5, 1.78, d / 2 + 0.17, 0.08, 0.14, 0.04, '#ffcf8a', { glow: true });
+  near.box(-w / 2 + 2.05, 1.25, d / 2 + 0.06, 0.07, 0.12, 0.04, '#dfe2e4');
+  for (let x = -w / 2 + 3; x <= w / 2 + 0.3; x += 0.26) { near.box(x, 0, d / 2 + 1.6, 0.09, 0.72, 0.04, '#f6f2ea'); near.roof(x, 0.72, d / 2 + 1.6, 0.09, 0.09, 0.04, '#f6f2ea', '#f6f2ea'); }
+  for (const y of [0.2, 0.54]) near.box((-w / 2 + 3 + w / 2 + 0.3) / 2, y, d / 2 + 1.57, w - 2.7, 0.06, 0.03, '#f6f2ea');
+  for (let i = 0; i < 4; i++) near.cyl(-w / 2 + 1.3 + (i % 2) * 0.12, 0, d / 2 + 1.3 + i * 0.5, 0.24, 0.22, 0.04, '#a5a199', 14);
   for (const y of [0.35, 1.25]) near.box(-w / 2 + 1.3, y, d / 2 + 0.085, 0.85, 0.65, 0.02, '#5a3e3a'); // almofadas da porta
   near.box(-w / 2 + 2.6, 0, d / 2 + 1.5, 0.08, 0.95, 0.08, DARK); near.box(-w / 2 + 2.6, 0.95, d / 2 + 1.5, 0.34, 0.26, 0.44, '#3d4a5c'); near.box(-w / 2 + 2.79, 1.08, d / 2 + 1.5, 0.03, 0.24, 0.06, '#d9534f');
   near.box(w / 4, h, -d / 5, 0.6, 1.9, 0.6, '#8b5a48'); near.box(w / 4, h + 1.9, -d / 5, 0.76, 0.14, 0.76, '#4c3a30');
@@ -302,6 +334,10 @@ export function shack(b, r, cell) {
   for (let x = 0.9; x <= w / 2; x += 0.55) n.box(x, 0.76, d / 2 + 1.1, 0.08, 0.9, 0.08, TRUNK); n.box((0.9 + w / 2) / 2, 1.66, d / 2 + 1.1, w / 2 - 0.8, 0.08, 0.1, TRUNK);
   n.cyl(-w / 2 + 0.5, 0.76, d / 2 + 0.6, 0.32, 0.32, 0.9, '#4f6f73', 14); for (const y of [1.0, 1.4]) n.cyl(-w / 2 + 0.5, y, d / 2 + 0.6, 0.34, 0.34, 0.05, '#34353c', 14);
   n.cyl(-0.85, 0.76, d / 2 + 0.35, 0.15, 0.2, 0.32, '#9aa3a8', 12);
+  n.line(0.75, 3.0, d / 2 + 0.55, 0.75, 2.5, d / 2 + 0.55, DARK, 0.012); n.cyl(0.75, 2.24, d / 2 + 0.55, 0.11, 0.11, 0.04, DARK, 12); n.box(0.75, 2.28, d / 2 + 0.55, 0.13, 0.17, 0.13, '#ffcf8a', { glow: true }); n.cyl(0.75, 2.45, d / 2 + 0.55, 0.13, 0.02, 0.09, DARK, 12);
+  for (const [x, y, s] of [[w / 2 - 0.45, 0.76, 0.5], [w / 2 - 0.4, 1.26, 0.36]]) { n.box(x, y, d / 2 + 0.4, s, s, s, '#9a6b47'); for (const dy of [0.03, s - 0.07]) n.box(x, y + dy, d / 2 + 0.4, s + 0.03, 0.04, s + 0.03, '#6e4b37'); }
+  n.line(-w / 2 - 0.1, 0.8, -0.3, -w / 2 - 0.1, 2.7, 0.5, '#8a6a4c', 0.035); n.box(-w / 2 - 0.1, 2.65, 0.52, 0.05, 0.5, 0.24, '#d9534f');
+  for (let i = 0; i < 12; i++) n.cyl(-0.95 + Math.cos(i) * 0.04, 0.76 + i * 0.012, d / 2 + 0.95, 0.22 - (i % 3) * 0.03, 0.2 - (i % 3) * 0.03, 0.014, '#c9b79c', 14);
   for (let i = 0; i < 4; i++) n.box(0, 0.45 - i * 0.14, d / 2 + 1.35 + i * 0.22, 1.1, 0.1, 0.24, '#8a6a4c');
 }
 

@@ -57,6 +57,21 @@ function build([shirt, pants, skin, hair], style, woman) {
     torso.push([ball(0.023, s * 0.045, 1.725, 0.104, 1.2, 0.34, 0.7, 12), skin], [ball(0.012, s * 0.013, 1.655, 0.128, 1, 0.8, 0.9, 10), skin]);
   }
 
+  const dk = (c, k = 0.7) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+  for (const s of [-1, 1]) { // gola, bolsos da calça, passantes e cílios
+    if (style % 3 === 1) torso.push([box(0.07, 0.018, 0.045, s * 0.043, 1.472, 0.082).rotateZ(0), shirt]);
+    torso.push([box(0.008, 0.09, 0.012, s * 0.1, 0.9, woman ? 0.108 : 0.1), dk(pants)], [box(0.075, 0.008, 0.012, s * 0.065, 0.93, -0.12), dk(pants)], [box(0.018, 0.055, 0.012, s * 0.09, 0.978, 0.108), pants]);
+    torso.push([box(0.042, 0.005, 0.01, s * 0.045, 1.723, 0.121), '#1d1c22']);
+  }
+  torso.push([box(0.006, 0.12, 0.012, 0, 0.89, 0.12), dk(pants)], [box(0.008, woman ? 0.4 : 0.44, 0.008, 0, 1.22, woman ? 0.108 : 0.128), dk(shirt, 0.86)]);
+  for (let i = 0; i < 26; i++) { // mechas
+    const a = i * 2.4, k = (i + 0.5) / 26, r = Math.sqrt(k) * 0.105;
+    if (style % 7 !== 3) torso.push([ball(0.026, Math.cos(a) * r, 1.705 + Math.sqrt(Math.max(0, 0.02 - r * r)) * 1.02, -0.02 + Math.sin(a) * r * 0.95, 0.95, 0.34, 2.1, 10), i % 4 ? hair : dk(hair, 1.25)]);
+  }
+  if (style % 6 === 1) for (const s of [-1, 1]) { torso.push([new THREE.TorusGeometry(0.027, 0.004, 6, 20).translate(s * 0.045, 1.71, 0.133), dark], [box(0.006, 0.006, 0.13, s * 0.1, 1.715, 0.07), dark]); }
+  if (style % 6 === 1) torso.push([box(0.035, 0.006, 0.006, 0, 1.718, 0.133), dark]);
+  if (style % 8 === 5) torso.push([box(0.25, 0.32, 0.11, 0, 1.22, -0.2), '#4f6f73'], [box(0.18, 0.13, 0.03, 0, 1.15, -0.265), '#43615f'], [box(0.035, 0.33, 0.02, -0.13, 1.3, 0.12), '#43615f'], [box(0.035, 0.33, 0.02, 0.13, 1.3, 0.12), '#43615f']);
+
   const thigh = [[lathe([[0.062, -0.45], [0.072, -0.3], [0.095, -0.06], [0.08, 0.03]]), pants], [ball(0.064, 0, -0.43, 0), pants]];
   const short = woman && style % 4 === 0;
   const shin = [
@@ -64,10 +79,13 @@ function build([shirt, pants, skin, hair], style, woman) {
     [ball(0.062, 0, -0.415, 0.035, 0.95, 0.72, 1.75), shoe], [new THREE.CylinderGeometry(0.061, 0.061, 0.026, 14).scale(1, 1, 1.78).translate(0, -0.452, 0.035), shoe === dark ? '#17161b' : '#b9b3a8'],
   ];
   for (let i = 0; i < 3; i++) shin.push([box(0.06, 0.008, 0.012, 0, -0.372 - i * 0.008, 0.08 + i * 0.025), shoe === dark ? '#8a8d91' : dark]);
+  shin.push([lathe([[0.047, -0.385], [0.05, -0.355]]), short ? '#f4f4f2' : dk(pants)]); // barra da calça
   const upper = [[lathe([[0.042, -0.3], [0.05, -0.18], [0.056, -0.08], [0.05, -0.03], [0.038, 0.005], [0.02, 0.022], [0.001, 0.028]]), shirt], [ball(0.043, 0, -0.29, 0), sleeve]];
   const lower = [[lathe([[0.028, -0.27], [0.036, -0.18], [0.043, 0]]), sleeve], [ball(0.036, 0, -0.32, 0.005, 0.75, 1.3, 1), skin]];
+  lower.push([lathe(sleeve === skin ? [[0.033, -0.26], [0.033, -0.245]] : [[0.033, -0.265], [0.035, -0.235]]), sleeve === skin ? skin : dk(shirt, 0.75)]);
   const thumb = [ball(0.016, 0, -0.3, 0.034, 1, 1.7, 1, 6), skin];
   lower.push(thumb);
+  for (let i = 0; i < 4; i++) lower.push([ball(0.006, 0, -0.392, -0.022 + i * 0.015, 1, 1, 1, 6), '#e8b9a6']); // unhas
   for (let i = 0; i < 4; i++) lower.push([ball(0.011, 0, -0.372, -0.022 + i * 0.015, 1.1, 1.9, 0.9, 6), skin]);
   if (style % 4 === 1) lower.push([lathe([[0.033, -0.25], [0.033, -0.22]]), dark]); // relógio
 

@@ -114,6 +114,9 @@ export const DETAILED = {
     b.shape(new THREE.SphereGeometry(0.15, 12, 6, 0, 6.29, 1.57, 1.57).scale(1, 0.6, 1.6).translate(0, 6.32, 1.42), HEAD, { glow: true });
     for (const y of [0.8, 2.1]) ring(b, 0, y, 0, 0.115, 0.018, STEEL);
     b.box(0, 0.9, 0.12, 0.09, 0.26, 0.02, STEEL);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047; ball(b, Math.cos(a) * 0.23, 0.11, Math.sin(a) * 0.23, 0.022, STEEL, null, 8); }
+    for (const y of [3.55, 4.95]) rbar(b, [0, y, 0], [0.62, y, 0], 0.02, 0.02, STEEL, 8);
+    b.box(0.35, 3.57, 0, 0.46, 1.36, 0.02, '#ff4d6d'); for (const [y, h, c] of [[3.75, 0.1, '#ffb52e'], [3.95, 0.06, '#f4f4f2'], [4.55, 0.22, '#f4f4f2']]) b.box(0.35, y, 0, 0.34, h, 0.032, c);
   },
   hydrant(b) {
     lathe(b, 0, 0, 0, [[0.001, 0], [0.24, 0], [0.24, 0.07], [0.17, 0.09], [0.155, 0.47], [0.2, 0.49], [0.2, 0.55], [0.165, 0.57], [0.15, 0.65], [0.1, 0.72], [0.05, 0.745], [0.001, 0.75]], RED, 18);
@@ -122,6 +125,7 @@ export const DETAILED = {
       rbar(b, [dx * 0.13, 0.33, dz * 0.13], [dx * 0.25, 0.33, dz * 0.25], r, r, DEEPRED, 12);
       rbar(b, [dx * 0.25, 0.33, dz * 0.25], [dx * 0.29, 0.33, dz * 0.29], r * 0.55, r * 0.55, IRON, 6);
     }
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const t = i / 8; b.shape(new THREE.TorusGeometry(0.018, 0.005, 6, 10).rotateY(i % 2 ? 1.57 : 0).translate(s * (0.29 - t * 0.21), 0.33 - Math.sin(t * Math.PI) * 0.14, 0.02 + t * 0.19), IRON); } // correntes
     for (let i = 0; i < 8; i++) { const c = Math.cos(i * 0.785), s = Math.sin(i * 0.785); ball(b, c * 0.21, 0.08, s * 0.21, 0.018, IRON, null, 6); ball(b, c * 0.2, 0.52, s * 0.2, 0.016, IRON, null, 6); }
   },
   bench(b) {
@@ -132,6 +136,7 @@ export const DETAILED = {
       rbar(b, [x, 0.42, -0.22], [x, 0.98, -0.33], 0.028, 0.024, DARK); rbar(b, [x, 0.42, -0.2], [x, 0.42, 0.22], 0.025, 0.025, DARK);
       for (const z of [-0.19, 0.2]) ball(b, x, 0.488, z, 0.014, IRON, null, 6);
     }
+    b.box(0, 0.72, -0.285, 0.26, 0.07, 0.012, '#d8c27a');
     for (const x of [-0.9, 0.9]) b.shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.42, 0.22), V(x, 0.66, 0.24), V(x, 0.68, -0.08), V(x, 0.66, -0.27)]), 12, 0.028, 7), DARK);
   },
   dumpster(b) {
@@ -141,6 +146,7 @@ export const DETAILED = {
     for (const x of [-0.6, -0.2, 0.2, 0.6]) b.box(x, 0.3, 0.515, 0.06, 0.85, 0.04, '#43615f');
     for (const x of [-0.95, 0.95]) b.box(x, 0.85, 0, 0.09, 0.09, 0.8, STEEL);
     for (const x of [-0.72, 0.72]) for (const z of [-0.36, 0.36]) { rbar(b, [x - 0.04, 0.09, z], [x + 0.04, 0.09, z], 0.09, 0.09, '#17161b', 12); b.box(x, 0.12, z, 0.11, 0.08, 0.06, STEEL); }
+    for (const [x, z, r] of [[1.12, 0.2, 0.24], [1.2, -0.22, 0.2], [-1.15, 0.05, 0.22]]) { const g = new THREE.IcosahedronGeometry(r, 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + Math.sin(P.getX(i) * 37 + P.getY(i) * 23 + P.getZ(i) * 31) * 0.09; P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.85, P.getZ(i) * k); } g.computeVertexNormals(); b.shape(g.translate(x, r * 0.75, z), '#2b2a33'); ball(b, x, r * 1.6, z, 0.05, '#2b2a33', null, 8); }
     b.box(-0.45, 0.72, 0.54, 0.34, 0.2, 0.01, '#f4f4f2'); b.box(0.5, 0.6, 0.54, 0.22, 0.3, 0.01, '#ffb52e');
   },
   umbrella(b) {
