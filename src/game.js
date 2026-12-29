@@ -41,9 +41,9 @@ export class Game {
   spawnPerson(look) { const m = person(look); this.group.add(m); return m; }
 
   spawnCar(type, color, x, z, h, police = false) {
-    const g = new THREE.Group(), body = new THREE.Mesh(this.world.pools[type].geometry, new THREE.MeshLambertMaterial({ vertexColors: true, color }));
+    const g = new THREE.Group(), body = new THREE.Mesh(this.world.pools[type + '^'].geometry, new THREE.MeshLambertMaterial({ vertexColors: true, color }));
     body.castShadow = false; g.add(body);
-    const lights = this.world.pools[type + '*'];
+    const lights = this.world.pools[type + '^*'];
     if (lights) g.add(new THREE.Mesh(lights.geometry, this.world.glow));
     if (police) {
       g.userData.bar = [['#ff2a2a', -0.35], ['#2a6bff', 0.35]].map(([c, dx]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.3), new THREE.MeshBasicMaterial({ color: c })); b.position.set(dx, type === 'sedan' ? 1.58 : 1.7, -0.3); g.add(b); return b; });

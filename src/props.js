@@ -9,14 +9,14 @@ const LEAF = ['#2f6b4a', '#3f8a55', '#54a060'];
 const rnd = (i) => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
 
 const at = (g, x, y, z) => g.translate(x, y, z);
-const ball = (b, x, y, z, r, color, opt, seg = 10) => b.shape(at(new THREE.SphereGeometry(r, seg, Math.max(5, seg - 3)), x, y, z), color, opt);
-const lathe = (b, x, y, z, profile, color, seg = 16, opt) => b.shape(at(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg), x, y, z), color, opt);
-const rbar = (b, a, c, r0, r1, color, seg = 7) => { // cilindro entre dois pontos
+const ball = (b, x, y, z, r, color, opt, seg = 14) => b.shape(at(new THREE.SphereGeometry(r, seg, Math.max(5, seg - 3)), x, y, z), color, opt);
+const lathe = (b, x, y, z, profile, color, seg = 28, opt) => b.shape(at(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg), x, y, z), color, opt);
+const rbar = (b, a, c, r0, r1, color, seg = 12) => { // cilindro entre dois pontos
   const d = V(...c).sub(V(...a)), g = new THREE.CylinderGeometry(r1, r0, d.length(), seg, 1);
   g.translate(0, d.length() / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(...a);
   b.shape(g, color);
 };
-const ring = (b, x, y, z, r, t, color, seg = 16) => b.shape(at(new THREE.TorusGeometry(r, t, 5, seg).rotateX(Math.PI / 2), x, y, z), color);
+const ring = (b, x, y, z, r, t, color, seg = 24) => b.shape(at(new THREE.TorusGeometry(r, t, 8, seg).rotateX(Math.PI / 2), x, y, z), color);
 
 // triângulos soltos com os dois lados (folhas, lâminas)
 function blades(b, pts, color) {
@@ -30,13 +30,19 @@ function blades(b, pts, color) {
 function leaflet(out, p, dir, side, len, wid, droop) {
   const tip = p.clone().addScaledVector(dir, len).add(V(0, -droop, 0));
   const mid = p.clone().addScaledVector(dir, len * 0.45).add(V(0, -droop * 0.25, 0));
-  const l = mid.clone().addScaledVector(side, wid), r = mid.clone().addScaledVector(side, -wid);
-  for (const v of [p, l, tip, p, tip, r]) out.push(v.x, v.y, v.z);
+  const a = p.clone().lerp(mid, 0.5), c = mid.clone().lerp(tip, 0.5); c.y += droop * 0.08;
+  const edge = (v, w, s) => v.clone().addScaledVector(side, w * s).add(V(0, wid * 0.45, 0));
+  for (const s of [1, -1]) {
+    const e1 = edge(a, wid * 0.85, s), e2 = edge(mid, wid, s), e3 = edge(c, wid * 0.6, s);
+    const tris = [p, e1, a, a, e1, e2, a, e2, mid, mid, e2, e3, mid, e3, c, c, e3, tip];
+    for (let i = 0; i < tris.length; i += 3) for (const k of s > 0 ? [0, 1, 2] : [0, 2, 1]) { const v = tris[i + k]; out.push(v.x, v.y, v.z); }
+  }
 }
 
 // copa: miolo escuro e centenas de folhas em volta
-function crown(b, cx, cy, cz, rx, ry, seed, n = 90, size = 0.3) {
-  const core = new THREE.IcosahedronGeometry(1, 1).scale(rx * 0.62, ry * 0.62, rx * 0.62).translate(cx, cy, cz);
+function crown(b, cx, cy, cz, rx, ry, seed, count = 90, size = 0.3) {
+  const n = Math.round(count * 1.15);
+  const core = new THREE.IcosahedronGeometry(1, 2).scale(rx * 0.62, ry * 0.62, rx * 0.62).translate(cx, cy, cz);
   b.shape(core, LEAF[0]);
   const lists = [[], [], []];
   for (let i = 0; i < n; i++) {
@@ -54,9 +60,9 @@ export const DETAILED = {
   palm(b) {
     // tronco curvo, com as cicatrizes das folhas em anéis
     const bend = (y) => 0.035 * (y * (y - 1)) / 2;
-    for (let i = 0; i < 24; i++) {
-      const y = (i / 24) * 7, h = 7 / 24, r = 0.27 - y * 0.02 + (i === 0 ? 0.08 : 0);
-      const g = new THREE.CylinderGeometry(r * 0.9, r * 1.06, h * 1.04, 14, 1, true);
+    for (let i = 0; i < 28; i++) {
+      const y = (i / 28) * 7, h = 7 / 28, r = 0.27 - y * 0.02 + (i === 0 ? 0.08 : 0);
+      const g = new THREE.CylinderGeometry(r * 0.9, r * 1.1, h * 1.04, 22, 1, true);
       g.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, (bend(y + h) - bend(y)) / h, 0, 0, 0)).translate(bend(y + h / 2), y + h / 2, 0);
       b.shape(g, i % 2 ? TRUNK : BARK);
     }
@@ -66,10 +72,10 @@ export const DETAILED = {
     for (let f = 0; f < 13; f++) { // palmas: nervura arqueada e folíolos
       const ang = f * 2.39996, young = f < 4, len = young ? 2.3 : 3.3 - rnd(f) * 0.5, out = V(Math.cos(ang), 0, Math.sin(ang)), side = V(-out.z, 0, out.x);
       const curve = new THREE.QuadraticBezierCurve3(top, top.clone().addScaledVector(out, len * 0.45).add(V(0, young ? 1.7 : 0.9, 0)), top.clone().addScaledVector(out, len).add(V(0, young ? 0.5 : -0.9 - rnd(f + 2) * 0.5, 0)));
-      b.shape(new THREE.TubeGeometry(curve, 10, 0.03, 4), '#6b8f3a');
+      b.shape(new THREE.TubeGeometry(curve, 16, 0.03, 7), '#6b8f3a');
       const list = [];
-      for (let i = 1; i < 22; i++) {
-        const t = i / 22, p = curve.getPoint(t), tan = curve.getTangent(t), l = 0.85 * Math.sin(Math.PI * (t * 0.8 + 0.12));
+      for (let i = 1; i < 24; i++) {
+        const t = i / 24, p = curve.getPoint(t), tan = curve.getTangent(t), l = 0.85 * Math.sin(Math.PI * (t * 0.8 + 0.12));
         for (const s of [-1, 1]) leaflet(list, p, side.clone().multiplyScalar(s).addScaledVector(tan, 0.75).normalize(), tan, l, 0.055, l * 0.45);
       }
       blades(b, list, LEAF[young ? 2 : f % 2]);

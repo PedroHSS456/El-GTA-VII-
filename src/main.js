@@ -212,7 +212,7 @@ class App {
     const paused = this.ui.open && this.playing;
 
     if (s.time === 'real') { const d = new Date(); this.hour = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; }
-    else if (s.time === 'ciclo') { if (!paused) this.hour = (this.hour + (dt * 24) / 10800) % 24; }
+    else if (s.time === 'ciclo') { if (!paused) this.hour = (this.hour + (dt * 24) / 5400) % 24; }
     else this.hour = FIXED_HOURS[s.time];
 
     let staged = false;

@@ -1,5 +1,10 @@
 # Tarefas
 
+## Feito, falta publicar o APK (Claude, 29/12): modelos detalhados e dia de 1h30
+
+## Ver depois (achado pelo Claude, não corrigir ainda)
+- `post.js`: o passe `bright` usa `aoMap`/`aoStrength` sem declarar; o shader não compila (bloom não funciona).
+
 ## Em andamento (ChatGPT, 29/12): erosão hidráulica procedural CPU com geração determinística, sediment/flow maps e integração de relevo natural no world.js. Implementação adaptada para WebGL1/Chrome 85 e orçamento de celular; sem gerar 1024² × 100 mil iterações no boot.
 
 ## Em andamento (ChatGPT, 29/12): SSAO screen-space compatível com WebGL1/Chrome 85. Implementação integrada ao pós-processamento existente, com qualidade e controles; sem temporal fake ou APIs WebGL2.

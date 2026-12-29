@@ -15,7 +15,7 @@ const ROAD = 8, WALK = 2.4;
 export const DISTRICT_NAMES = { mar: 'Mar', praia: 'Praia', orla: 'Orla', centro: 'Centro', suburbio: 'Subúrbio', pantano: 'Pântano', porto: 'Porto Brandt', latino: 'La Palmita', comercio: 'Zona Comercial', mansoes: 'Colina das Palmas', industrial: 'Distrito Industrial', parque: 'Parque' };
 const CAP = { palm: 900, tree: 500, mangrove: 500, bush: 800, grass: 2600, lamp: 400, hydrant: 150, bench: 150, dumpster: 120, umbrella: 200, sedan: 140, sport: 100, truck: 80 };
 // quantos usam o modelo detalhado e até que distância
-const NEAR = { palm: [24, 30], tree: [16, 24], mangrove: [20, 22], bush: [40, 18], grass: [200, 14], lamp: [20, 30], hydrant: [12, 22], bench: [12, 22], dumpster: [10, 24], umbrella: [24, 28], sedan: [14, 30], sport: [10, 30], truck: [8, 30] };
+const NEAR = { palm: [8, 22], tree: [6, 18], mangrove: [8, 18], bush: [24, 15], grass: [200, 14], lamp: [20, 30], hydrant: [12, 22], bench: [12, 22], dumpster: [10, 24], umbrella: [24, 28], sedan: [6, 26], sport: [4, 26], truck: [4, 26] };
 // até onde cada peça aparece quando o nível de detalhe está ligado
 const REACH = { grass: 34, hydrant: 60, bench: 70, dumpster: 70, bush: 90, umbrella: 110 };
 const IMPOSTOR = { palm: [6.6, 9.6], tree: [4.8, 4.6], mangrove: [4.4, 4] };

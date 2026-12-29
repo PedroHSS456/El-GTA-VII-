@@ -198,7 +198,7 @@ export class UI {
         this.app.applySettings(); this.render(false);
       });
     } else if (tabs[this.tab] === 'Ambiente') {
-      this.choice('Horário', [['ciclo', 'Ciclo (dia de 3 h)'], ['real', 'Horário real'], ['manha', 'Manhã'], ['tarde', 'Tarde'], ['poente', 'Entardecer'], ['noite', 'Noite']], ...set('time'));
+      this.choice('Horário', [['ciclo', 'Ciclo (dia de 1h30)'], ['real', 'Horário real'], ['manha', 'Manhã'], ['tarde', 'Tarde'], ['poente', 'Entardecer'], ['noite', 'Noite']], ...set('time'));
       this.choice('Chuva', [['auto', 'Automática'], ['off', 'Desligada'], ['garoa', 'Garoa'], ['forte', 'Forte']], ...set('rain'));
     } else {
       for (const [k, label] of Object.entries(CHANNELS)) this.slider(label, 0, 100, 5, () => s.volumes[k], (v) => (s.volumes[k] = v), pct);

@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 // Peças da cidade: peças repetidas (instanciadas) e prédios modulares. A frente olha para +z.
-import { Builder } from './builder.js';
+import { Builder, finish } from './builder.js';
 import { DETAILED } from './props.js';
 import { STRIP } from './trim.js';
 import { vertical, horizontal } from './signs.js';
@@ -34,27 +35,34 @@ function face(b, pts, color, out, glow) {
 }
 
 function wheel(b, x, z, low) {
-  const side = Math.sign(x), N = low ? 9 : 20;
+  const side = Math.sign(x), N = low ? 9 : 32;
   const at = (a, r, dx) => [x + dx * side, 0.36 + Math.sin(a) * r, z + Math.cos(a) * r];
   const ring = (r0, x0, r1, x1, color, out) => { // anel entre dois raios/profundidades
     for (let i = 0; i < N; i++) { const a = (i / N) * 6.2832, n = ((i + 1) / N) * 6.2832, m = (a + n) / 2; face(b, [at(a, r0, x0), at(n, r0, x0), at(n, r1, x1), at(a, r1, x1)], color, out(m)); }
   };
   const radial = (m) => [0, Math.sin(m), Math.cos(m)], lateral = () => [side, 0, 0];
   if (low) { ring(0.36, -0.12, 0.36, 0.14, '#17161b', radial); ring(0.36, 0.14, 0.23, 0.14, '#1f1e24', lateral); ring(0.23, 0.14, 0.001, 0.15, '#dfe2e4', lateral); return; }
-  ring(0.36, -0.13, 0.36, 0.1, '#17161b', radial); ring(0.36, 0.1, 0.3, 0.15, '#1f1e24', lateral); ring(0.3, 0.15, 0.24, 0.14, '#17161b', lateral);
+  ring(0.335, -0.14, 0.36, -0.11, '#1f1e24', radial); ring(0.36, -0.11, 0.36, -0.045, '#17161b', radial); ring(0.343, -0.045, 0.343, -0.025, '#0d0c10', radial);
+  ring(0.36, -0.025, 0.36, 0.035, '#17161b', radial); ring(0.343, 0.035, 0.343, 0.055, '#0d0c10', radial); ring(0.36, 0.055, 0.36, 0.1, '#17161b', radial);
+  ring(0.36, 0.1, 0.338, 0.14, '#1f1e24', lateral); ring(0.338, 0.14, 0.3, 0.152, '#1f1e24', lateral); ring(0.3, 0.15, 0.24, 0.14, '#17161b', lateral);
   ring(0.24, 0.14, 0.21, 0.155, '#dfe2e4', lateral); ring(0.21, 0.155, 0.19, 0.08, '#8a8d91', lateral);
   ring(0.19, 0.08, 0.001, 0.08, '#34353c', lateral); ring(0.36, -0.13, 0.001, -0.13, '#17161b', () => [-side, 0, 0]);
-  for (let i = 0; i < 5; i++) { // raios
-    const a = i * 1.2566;
-    face(b, [at(a - 0.3, 0.05, 0.15), at(a - 0.1, 0.205, 0.15), at(a + 0.1, 0.205, 0.15), at(a + 0.3, 0.05, 0.15)], '#c9ccd2', [side, 0, 0]);
+  for (let i = 0; i < 5; i++) for (const d of [-0.17, 0.17]) { // cinco raios duplos, com espessura
+    const a = i * 1.2566, q = [at(a + d * 0.6 - 0.12, 0.05, 0.16), at(a + d - 0.05, 0.212, 0.148), at(a + d + 0.05, 0.212, 0.148), at(a + d * 0.6 + 0.12, 0.05, 0.16)];
+    face(b, q, '#e8eaee', [side, 0, 0]);
+    face(b, [q[0], q[1], at(a + d - 0.05, 0.212, 0.09), at(a + d * 0.6 - 0.12, 0.05, 0.09)], '#8a8d91', [0, -Math.sin(a - 0.3), -Math.cos(a - 0.3)]);
+    face(b, [q[3], q[2], at(a + d + 0.05, 0.212, 0.09), at(a + d * 0.6 + 0.12, 0.05, 0.09)], '#8a8d91', [0, Math.sin(a + 0.3), Math.cos(a + 0.3)]);
   }
+  for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.63, p = at(a, 0.04, 0.178); b.box(p[0], p[1] - 0.009, p[2], 0.02, 0.018, 0.018, '#5d6167'); }
   ring(0.065, 0.165, 0.001, 0.175, '#dfe2e4', lateral);
 }
 
 const lerp = (table, z) => { // valor ao longo do comprimento
   let i = 1; while (i < table.length - 1 && table[i][0] < z) i++;
   const [z0, v0] = table[i - 1], [z1, v1] = table[i];
-  return v0 + (v1 - v0) * Math.max(0, Math.min(1, (z - z0) / (z1 - z0)));
+  const t = Math.max(0, Math.min(1, (z - z0) / (z1 - z0))), slope = (j) => { const a = table[Math.max(0, j - 1)], c = table[Math.min(table.length - 1, j + 1)]; return (c[1] - a[1]) / (c[0] - a[0] || 1); };
+  const h = z1 - z0, m0 = slope(i - 1) * h, m1 = slope(i) * h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * m1;
 };
 
 const SHAPES = {
@@ -67,8 +75,8 @@ const WIDTH = [[-2.25, 0.8], [-2.0, 0.93], [-1.4, 0.98], [-0.6, 0.93], [0.6, 0.9
 function car(b, kind, low) {
   const { deck, cab } = SHAPES[kind], AXLE = 1.42, ARCH = 0.45;
   const zs = [-2.25, -2.1, 2.1, 2.2, 2.28];
-  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= (low ? 4 : 10); i++) zs.push(c - Math.cos((i / (low ? 4 : 10)) * Math.PI) * ARCH);
-  for (let z = -2; z <= 2; z += low ? 0.8 : 0.2) zs.push(z);
+  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= (low ? 4 : 18); i++) zs.push(c - Math.cos((i / (low ? 4 : 18)) * Math.PI) * ARCH);
+  for (let z = -2; z <= 2; z += low ? 0.8 : 0.1) zs.push(z);
   zs.sort((x, y) => x - y);
   // seção transversal de cada fatia: fundo (abre o vão da roda), saia, cintura e ombro
   const section = (z) => {
@@ -77,18 +85,18 @@ function car(b, kind, low) {
     for (const c of [-AXLE, AXLE]) if (Math.abs(z - c) < ARCH) low = Math.max(low, 0.36 + Math.sqrt(ARCH * ARCH - (z - c) ** 2));
     low = Math.min(low, top - 0.1);
     const mid = Math.max(low + 0.05, top - 0.2);
-    return [[w * 0.93, low, z], [w, Math.max(low + 0.02, 0.55), z], [w * 0.99, mid, z], [w * 0.86, top, z]];
+    const sk = Math.max(low + 0.02, 0.55), m = Math.max(sk + 0.01, mid);
+    return [[w * 0.91, low, z], [w * 0.975, low + (sk - low) * 0.45, z], [w, sk, z], [w * 1.005, (sk + m) / 2, z], [w * 0.99, m, z], [w * 0.962, m + (top - m) * 0.5, z], [w * 0.915, m + (top - m) * 0.84, z], [w * 0.8, top, z], [w * 0.45, top + 0.022, z], [0, top + 0.035, z]];
   };
   const mir = (p) => [-p[0], p[1], p[2]];
   for (let i = 0; i < zs.length - 1; i++) {
     if (zs[i + 1] - zs[i] < 0.001) continue;
     const a = section(zs[i]), c = section(zs[i + 1]);
-    for (let k = 0; k < 3; k++) {
-      const color = k === 0 && Math.abs((zs[i] + zs[i + 1]) / 2) < AXLE - ARCH ? DARK : WHITE;
-      face(b, [a[k], c[k], c[k + 1], a[k + 1]], color, [1, k === 2 ? 0.5 : 0, 0]);
-      face(b, [mir(a[k]), mir(c[k]), mir(c[k + 1]), mir(a[k + 1])], color, [-1, k === 2 ? 0.5 : 0, 0]);
+    for (let k = 0; k < a.length - 1; k++) {
+      const color = k < 2 && Math.abs((zs[i] + zs[i + 1]) / 2) < AXLE - ARCH ? DARK : WHITE, up = [0.15, 0.2, 0.25, 0.3, 0.5, 0.8, 1.4, 4, 9][k];
+      face(b, [a[k], c[k], c[k + 1], a[k + 1]], color, [1, up, 0]);
+      face(b, [mir(a[k]), mir(c[k]), mir(c[k + 1]), mir(a[k + 1])], color, [-1, up, 0]);
     }
-    face(b, [a[3], c[3], mir(c[3]), mir(a[3])], WHITE, [0, 1, 0]);
     face(b, [a[0], c[0], mir(c[0]), mir(a[0])], '#17161b', [0, -1, 0]);
   }
   for (const [z, dir] of [[-2.25, -1], [2.28, 1]]) { const p = section(z); face(b, [...p, ...[...p].reverse().map(mir)], WHITE, [0, 0, dir]); }
@@ -97,7 +105,9 @@ function car(b, kind, low) {
   const [r0, r1, f1, f0] = cab, GLASS = '#45627a';
   face(b, [pt(r0, 1), pt(r1, 1), pt(r1, -1), pt(r0, -1)], GLASS, [0, 0.6, -1]);
   face(b, [pt(f1, 1), pt(f0, 1), pt(f0, -1), pt(f1, -1)], GLASS, [0, 0.6, 1]);
-  face(b, [pt(r1, 1), pt(f1, 1), pt(f1, -1), pt(r1, -1)], WHITE, [0, 1, 0]);
+  const N = low ? 2 : 10; // teto abaulado
+  const roof = (i, j) => { const u = i / N, v = (j / N) * 2 - 1, z = r1[0] + (f1[0] - r1[0]) * u, y = r1[1] + (f1[1] - r1[1]) * u; return [v * half(y), y + (1 - v * v) * 0.075 * (0.35 + 0.65 * Math.sin(Math.PI * u)), z]; };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) face(b, [roof(i, j), roof(i + 1, j), roof(i + 1, j + 1), roof(i, j + 1)], WHITE, [0, 1, 0]);
   for (const s of [-1, 1]) {
     face(b, [pt(r0, s), pt(r1, s), pt(f1, s), pt(f0, s)], GLASS, [s, 0.25, 0]);
     const o = (p) => { const q = pt(p, s); q[0] += s * 0.012; return q; };
@@ -126,7 +136,7 @@ function car(b, kind, low) {
   const nose = lerp(deck, 2.2) - 0.2, tail = lerp(deck, -2.2) - 0.2;
   b.box(0, nose - 0.04, 2.29, 0.62, 0.17, 0.03, '#17161b'); for (let i = 0; i < 3; i++) b.box(0, nose - 0.01 + i * 0.05, 2.31, 0.56, 0.012, 0.01, '#8a8d91');
   for (const x of [-0.5, 0.5]) { b.box(x, nose, 2.28, 0.3, 0.11, 0.05, '#fff3c4', { glow: true }); b.box(x, tail, -2.26, 0.42, 0.1, 0.05, '#ff2a2a', { glow: true }); }
-  b.box(0, 0.32, 2.2, 1.5, 0.16, 0.16, DARK); b.box(0, 0.32, -2.19, 1.6, 0.18, 0.14, DARK);
+  b.box(0, 0.28, 2.21, 1.44, 0.13, 0.16, DARK); b.box(0, 0.32, -2.19, 1.6, 0.18, 0.14, DARK);
   b.box(0, 0.34, 2.29, 0.46, 0.11, 0.015, '#f4f4f2'); b.box(0, tail - 0.18, -2.27, 0.46, 0.14, 0.015, '#f4f4f2');
   b.cyl(-0.5, 0.26, -2.24, 0.06, 0.06, 0.07, '#8a8d91', 10);
 }
@@ -167,7 +177,7 @@ export const PROTOS = {
 };
 
 const CARS = { sedan: (b) => car(b, 'sedan'), sport: (b) => car(b, 'sport'), truck: (b) => car(b, 'truck') };
-export function buildProto(name, near = true) { const b = new Builder(); ((near && (DETAILED[name] || CARS[name])) || PROTOS[name])(b); return b; }
+export function buildProto(name, near = true) { const b = new Builder(); ((near && (DETAILED[name] || CARS[name])) || PROTOS[name])(b); if (near) finish(b.solid); return b; }
 
 // sacada com laje, grade de balaústres e corrimão
 function balcony(n, x, y, z, w) {
@@ -247,7 +257,14 @@ export function house(b, r, w, d, cell) {
   const rise = r.range(1, 1.7), tile = r.pick(['#7a4b3a', '#5a3e3a', '#44484f', '#3d4a5c']), half = (d + 0.9) / 2;
   b.roof(0, h, 0, w + 0.9, rise, d + 0.9, tile, color);
   const top = b.fine(); // fiadas de telha, cumeeira, calha e cano
-  for (let i = 1; i < 8; i++) for (const s of [-1, 1]) top.box(0, h + rise * (1 - i / 8), s * half * (i / 8), w + 0.94, 0.05, 0.09, tile);
+  for (const s of [-1, 1]) { // telhas-canal descendo a água
+    const len = Math.hypot(rise, half), cols = Math.round((w + 0.9) / 0.3);
+    for (let i = 0; i <= cols; i++) {
+      const x = -(w + 0.9) / 2 + (i / cols) * (w + 0.9);
+      top.shape(new THREE.CylinderGeometry(0.062, 0.072, len, 8, 1, true, -1.6, 3.2).rotateX(Math.PI / 2).rotateX(s * Math.atan2(rise, half)).translate(x, h + rise / 2 + 0.012, (s * half) / 2), tile, { two: true });
+    }
+    for (let i = 1; i < 8; i++) top.box(0, h + rise * (1 - i / 8) + 0.02, s * half * (i / 8), w + 0.94, 0.045, 0.05, tile);
+  }
   top.box(0, h + rise - 0.03, 0, w + 1, 0.12, 0.24, '#4c3a30');
   for (const s of [-1, 1]) top.box(0, h - 0.1, s * (half + 0.04), w + 1, 0.11, 0.13, '#dfe2e4');
   top.box(w / 2 + 0.1, 0, -d / 2 + 0.2, 0.1, h, 0.1, '#dfe2e4');

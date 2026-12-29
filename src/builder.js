@@ -9,6 +9,51 @@ function rgb(hex) {
   return c;
 }
 
+// acabamento dos modelos: sombreamento liso (respeitando quinas) e oclusão de ambiente gravada nas cores
+export function finish(buf, crease = 48) {
+  const { pos, nor, col } = buf, n = pos.length / 3;
+  if (!n) return;
+  const key = (i) => `${Math.round(pos[i * 3] * 500)},${Math.round(pos[i * 3 + 1] * 500)},${Math.round(pos[i * 3 + 2] * 500)}`;
+  const groups = new Map(), old = nor.slice(), limit = Math.cos((crease * Math.PI) / 180);
+  for (let i = 0; i < n; i++) { const k = key(i); (groups.get(k) || groups.set(k, []).get(k)).push(i); }
+  for (const list of groups.values()) for (const i of list) {
+    let x = 0, y = 0, z = 0;
+    for (const j of list) if (old[i * 3] * old[j * 3] + old[i * 3 + 1] * old[j * 3 + 1] + old[i * 3 + 2] * old[j * 3 + 2] > limit) { x += old[j * 3]; y += old[j * 3 + 1]; z += old[j * 3 + 2]; }
+    const l = Math.hypot(x, y, z) || 1;
+    nor[i * 3] = x / l; nor[i * 3 + 1] = y / l; nor[i * 3 + 2] = z / l;
+  }
+  // voxels ocupados pela superfície; cada vértice olha em volta para saber o quanto está encoberto
+  const V = 0.09, solid = new Set(), id = (x, y, z) => (Math.floor(x / V) + 512) * 1048576 + (Math.floor(y / V) + 512) * 1024 + Math.floor(z / V) + 512;
+  for (let t = 0; t < n; t += 3) {
+    const a = t * 3, b = a + 3, c = a + 6;
+    const len = Math.max(Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]), Math.hypot(pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]));
+    const s = Math.min(40, Math.ceil(len / V) + 1);
+    for (let i = 0; i <= s; i++) for (let j = 0; j <= s - i; j++) {
+      const u = i / s, v = j / s, w = 1 - u - v;
+      solid.add(id(pos[a] * w + pos[b] * u + pos[c] * v, pos[a + 1] * w + pos[b + 1] * u + pos[c + 1] * v, pos[a + 2] * w + pos[b + 2] * u + pos[c + 2] * v));
+    }
+  }
+  const DIRS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7]], cache = new Map();
+  for (let i = 0; i < n; i++) {
+    const nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2], k = `${key(i)}|${Math.round(nx * 4)},${Math.round(ny * 4)},${Math.round(nz * 4)}`;
+    let light = cache.get(k);
+    if (light === undefined) {
+      let tx = -nz, ty = 0, tz = nx; if (Math.abs(ny) > 0.9) { tx = 1; tz = 0; }
+      const tl = Math.hypot(tx, ty, tz); tx /= tl; tz /= tl;
+      const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+      let occ = 0;
+      for (const [u, v] of DIRS) {
+        let dx = nx + tx * u + bx * v, dy = ny + ty * u + by * v, dz = nz + tz * u + bz * v; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+        for (let s = 2; s <= 5; s++) if (solid.has(id(pos[i * 3] + dx * V * s, pos[i * 3 + 1] + dy * V * s, pos[i * 3 + 2] + dz * V * s))) { occ += (6 - s) / 4; break; }
+      }
+      const ground = ny > 0.7 ? 1 : 0.72 + 0.28 * Math.min(1, Math.max(0, pos[i * 3 + 1] / 0.6));
+      light = (1 - 0.5 * (occ / DIRS.length)) * ground;
+      cache.set(k, light);
+    }
+    col[i * 3] *= light; col[i * 3 + 1] *= light; col[i * 3 + 2] *= light;
+  }
+}
+
 class Buffer {
   pos = []; nor = []; col = []; uv = []; layer = [];
   vert(p, n, k, t) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(k[0], k[1], k[2]); if (t) this.uv.push(t[0], t[1]); }
@@ -150,12 +195,18 @@ export class Builder {
   }
   // cilindro / cone de poucos lados (copa de árvore, poste, roda)
   cyl(x, y, z, r0, r1, h, color, sides = 6, opt = {}) {
+    if (sides >= 5) sides = Math.max(14, sides);
     const buf = opt.glow ? this.glow : this.solid;
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2, b = ((i + 1) / sides) * Math.PI * 2;
       const p0 = this.p(x + Math.cos(a) * r0, y, z + Math.sin(a) * r0), p1 = this.p(x + Math.cos(b) * r0, y, z + Math.sin(b) * r0);
       const q0 = this.p(x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1), q1 = this.p(x + Math.cos(b) * r1, y + h, z + Math.sin(b) * r1);
+      const start = buf.nor.length;
       buf.quad(p1, p0, q0, q1, color);
+      if (sides >= 5) { // lateral lisa: a normal gira junto com o cilindro
+        const o = this.p(0, 0, 0), ny = (r0 - r1) / (h || 1), nb = this.p(Math.cos(b), 0, Math.sin(b)), na = this.p(Math.cos(a), 0, Math.sin(a));
+        [nb, na, na, nb, na, nb].forEach((m, k) => { const l = Math.hypot(1, ny); buf.nor[start + k * 3] = (m[0] - o[0]) / l; buf.nor[start + k * 3 + 1] = ny / l; buf.nor[start + k * 3 + 2] = (m[2] - o[2]) / l; });
+      }
       buf.tri(q1, q0, this.p(x, y + h, z), color);
     }
     if (opt.solid) this.collide(x, y, z, r0 * 1.6, h, r0 * 1.6);

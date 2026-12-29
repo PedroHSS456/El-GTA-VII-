@@ -12,10 +12,10 @@ function paint(g, hex) {
   g.deleteAttribute('uv');
   return g.index ? g.toNonIndexed() : g;
 }
-const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) => new THREE.SphereGeometry(r, seg, Math.max(6, seg - 4)).scale(sx, sy, sz).translate(x, y, z);
+const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, seg = 20) => new THREE.SphereGeometry(r, seg, Math.max(8, seg - 6)).scale(sx, sy, sz).translate(x, y, z);
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 // perfil torneado: [raio, altura] de baixo para cima
-const lathe = (pts, flat = 1, seg = 14) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).scale(1, 1, flat);
+const lathe = (pts, flat = 1, seg = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).scale(1, 1, flat);
 
 function build([shirt, pants, skin, hair], style, woman) {
   const merge = (list) => mergeGeometries(list.map(([g, c]) => paint(g, c)));
@@ -23,8 +23,8 @@ function build([shirt, pants, skin, hair], style, woman) {
   const sleeve = style % 3 === 0 ? shirt : skin; // manga longa ou curta
 
   const torso = [
-    [lathe(woman ? [[0.155, 0.9], [0.128, 1.03], [0.155, 1.17], [0.19, 1.29], [0.182, 1.38], [0.162, 1.43], [0.11, 1.47], [0.055, 1.495]] : [[0.16, 0.9], [0.156, 1.03], [0.188, 1.19], [0.222, 1.32], [0.22, 1.39], [0.195, 1.44], [0.13, 1.48], [0.06, 1.505]], 0.64), shirt],
-    [lathe([[0.001, 0.8], [0.12, 0.82], [woman ? 0.185 : 0.168, 0.9], [woman ? 0.163 : 0.162, 0.99], [0.001, 0.99]], 0.7), pants],
+    [lathe(woman ? [[0.155, 0.9], [0.128, 1.03], [0.155, 1.17], [0.19, 1.29], [0.19, 1.38], [0.172, 1.43], [0.115, 1.47], [0.055, 1.495]] : [[0.16, 0.9], [0.156, 1.03], [0.188, 1.19], [0.224, 1.32], [0.234, 1.385], [0.212, 1.43], [0.14, 1.475], [0.06, 1.505]], 0.64), shirt],
+    [lathe([[0.001, 0.84], [0.12, 0.855], [woman ? 0.185 : 0.168, 0.9], [woman ? 0.163 : 0.162, 0.99], [0.001, 0.99]], 0.7), pants],
     [lathe([[0.164, 0.955], [0.166, 1.0]], 0.72), dark], // cinto
     [box(0.045, 0.035, 0.02, 0, 0.977, 0.118), '#d8c27a'],
     [lathe([[0.058, 1.45], [0.052, 1.57]], 1), skin],
@@ -40,9 +40,9 @@ function build([shirt, pants, skin, hair], style, woman) {
     torso.push([box(0.05, 0.011, 0.018, s * 0.046, 1.737, 0.117), hair], [ball(0.03, s * 0.117, 1.69, -0.005, 0.45, 1, 0.75, 8), skin]);
   }
   if (style % 3 === 1) for (let i = 0; i < 4; i++) torso.push([ball(0.009, 0, 1.4 - i * 0.09, (woman ? 0.12 : 0.148) - i * 0.011, 1, 1, 1, 6), '#f4f4f2']);
-  if (style % 3 === 2) torso.push([box(0.13, 0.09, 0.012, 0, 1.3, woman ? 0.125 : 0.147), pants]);
+  if (style % 3 === 2 && !woman) { const dk = '#' + new THREE.Color(shirt).multiplyScalar(0.72).getHexString(); torso.push([box(0.085, 0.008, 0.01, 0.085, 1.33, 0.13), dk], [box(0.008, 0.08, 0.01, 0.045, 1.29, 0.133), dk], [box(0.008, 0.08, 0.01, 0.125, 1.29, 0.122), dk], [box(0.085, 0.008, 0.01, 0.085, 1.25, 0.128), dk]); }
   // cabelo
-  const cap = () => new THREE.SphereGeometry(0.134, 18, 10, 0, 6.29, 0, 1.55).scale(0.96, 1.08, 1.04).rotateX(-0.42).translate(0, 1.705, -0.008);
+  const cap = () => new THREE.SphereGeometry(0.134, 30, 16, 0, 6.29, 0, 1.55).scale(0.96, 1.08, 1.04).rotateX(-0.42).translate(0, 1.705, -0.008);
   const hat = style % 7 === 3;
   torso.push([cap(), hat ? shirt : hair]);
   if (hat) torso.push([box(0.17, 0.018, 0.11, 0, 1.768, 0.15), shirt]);
@@ -53,6 +53,10 @@ function build([shirt, pants, skin, hair], style, woman) {
   } else if (style % 5 === 2) torso.push([ball(0.075, 0, 1.615, 0.048, 1.15, 0.7, 0.9), hair]);
   else if (style % 5 === 4) torso.push([ball(0.075, 0, 1.815, 0.01, 1.15, 0.6, 1.2), hair]);
 
+  for (const s of [-1, 1]) { // pálpebras, narinas e sulco do pescoço
+    torso.push([ball(0.023, s * 0.045, 1.725, 0.104, 1.2, 0.34, 0.7, 12), skin], [ball(0.012, s * 0.013, 1.655, 0.128, 1, 0.8, 0.9, 10), skin]);
+  }
+
   const thigh = [[lathe([[0.062, -0.45], [0.072, -0.3], [0.095, -0.06], [0.08, 0.03]]), pants], [ball(0.064, 0, -0.43, 0), pants]];
   const short = woman && style % 4 === 0;
   const shin = [
@@ -60,7 +64,7 @@ function build([shirt, pants, skin, hair], style, woman) {
     [ball(0.062, 0, -0.415, 0.035, 0.95, 0.72, 1.75), shoe], [new THREE.CylinderGeometry(0.061, 0.061, 0.026, 14).scale(1, 1, 1.78).translate(0, -0.452, 0.035), shoe === dark ? '#17161b' : '#b9b3a8'],
   ];
   for (let i = 0; i < 3; i++) shin.push([box(0.06, 0.008, 0.012, 0, -0.372 - i * 0.008, 0.08 + i * 0.025), shoe === dark ? '#8a8d91' : dark]);
-  const upper = [[lathe([[0.042, -0.3], [0.05, -0.18], [0.06, -0.04], [0.048, 0.02], [0.001, 0.045]]), shirt], [ball(0.043, 0, -0.29, 0), sleeve]];
+  const upper = [[lathe([[0.042, -0.3], [0.05, -0.18], [0.056, -0.08], [0.05, -0.03], [0.038, 0.005], [0.02, 0.022], [0.001, 0.028]]), shirt], [ball(0.043, 0, -0.29, 0), sleeve]];
   const lower = [[lathe([[0.028, -0.27], [0.036, -0.18], [0.043, 0]]), sleeve], [ball(0.036, 0, -0.32, 0.005, 0.75, 1.3, 1), skin]];
   const thumb = [ball(0.016, 0, -0.3, 0.034, 1, 1.7, 1, 6), skin];
   lower.push(thumb);
@@ -82,8 +86,8 @@ export function person(look) {
     return [top, joint];
   };
   const legs = [-0.095, 0.095].map((x) => limb(parts.thigh, parts.shin, x, 0.9, -0.43));
-  const shoulder = woman ? 0.198 : 0.238;
-  const arms = [-shoulder, shoulder].map((x) => limb(parts.upper, parts.lower, x, 1.41, -0.29));
+  const shoulder = woman ? 0.19 : 0.228;
+  const arms = [-shoulder, shoulder].map((x) => limb(parts.upper, parts.lower, x, 1.385, -0.29));
   arms.forEach(([a], i) => { a.rotation.z = (i ? 1 : -1) * 0.1; });
   g.scale.setScalar(woman ? 0.965 : 1.0 + ((h >>> 9) % 5) * 0.008);
   g.userData.walk = (phase, amount) => {
