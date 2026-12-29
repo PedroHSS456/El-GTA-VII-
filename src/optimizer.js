@@ -15,13 +15,13 @@ export class Optimizer {
   apply(level) {
     const app = this.app, s = app.settings;
     const profiles = {
-      low:    { res: 60, view: 2, shadows: 1, blur: 0, pbr: 0, reflect: 0, bloom: 0, rays: 0, grading: 1, aa: 0, temporal: false, ssao: 'off', lod: 3, impostor: 3, rain: 420, target: 1 / 30 },
-      medium: { res: 78, view: 3, shadows: 2, blur: 1, pbr: 1, reflect: 1, bloom: 1, rays: 1, grading: 2, aa: 1, temporal: false, ssao: 'low', lod: 2, impostor: 2, rain: 780, target: 1 / 40 },
-      high:   { res: 100, view: 4, shadows: 3, blur: 2, pbr: 2, reflect: 2, bloom: 2, rays: 2, grading: 3, aa: 1, temporal: false, ssao: 'high', lod: 1, impostor: 1, rain: 1200, target: 1 / 50 },
+      low:    { res: 60, view: 2, temporal: false, frustum: true, occlusion: true, lod: 3, impostor: 3, bake: true, quant: true, rain: 420, target: 1 / 30 },
+      medium: { res: 78, view: 3, temporal: false, frustum: true, occlusion: true, lod: 2, impostor: 2, bake: true, quant: true, rain: 780, target: 1 / 40 },
+      high:   { res: 100, view: 4, temporal: false, frustum: true, occlusion: true, lod: 1, impostor: 1, bake: true, quant: true, rain: 1200, target: 1 / 50 },
     };
     if (!this.base) {
       this.base = s.optimizationBase || {};
-      for (const k of ['res','view','shadows','blur','pbr','reflect','bloom','rays','grading','aa','temporal','ssao','lod','impostor']) {
+      for (const k of ['res','view','temporal','frustum','occlusion','lod','impostor','bake','quant']) {
         if (!(k in this.base)) this.base[k] = s[k];
       }
       s.optimizationBase = { ...this.base };
@@ -40,7 +40,6 @@ export class Optimizer {
       app.particles?.rain.setSpawnRate(app.sky?.rain > 0.02 ? p.rain * app.sky.rain : 0);
     }
     s.optimization = this.level;
-    app.post?.setSSAOQuality(s.ssao || 'medium');
     app.world?.setOptions(app.optim());
     app.world && (app.world.radius = s.view);
     app.applySettings();
