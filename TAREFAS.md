@@ -1,5 +1,8 @@
 # Tarefas
 
+## Em andamento (Claude, 29/12 20h): MAPA NOVO fixo e finito (Tóquio + Nova York), a pedido do Pedro
+NÃO mexer em world.js, kit.js, signs.js, story.js nem no terreno/erosão até sair daqui.
+
 ## Feito, falta publicar o APK (Claude, 29/12): modelos detalhados e dia de 1h30
 
 ## Ver depois (achado pelo Claude, não corrigir ainda)
