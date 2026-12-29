@@ -1,8 +1,7 @@
 # El GTA VII
 
-Passeio livre e relaxante por cidades e campos japoneses gerados por seed.
+Ação em mundo aberto para celular, em Porto Palma, com a história "Maré Alta".
 
 **Baixar (Android 8+):** https://github.com/PedroHSS456/El-GTA-VII-/releases/latest/download/ElGTA7.apk
 
-- `src/` jogo (Three.js) · `www/` página e estilo · `android/` casca do APK
-- `npm install && npm run build`, depois abrir `www/index.html`
+Vai trabalhar no código? Leia `CLAUDE.md` e `TAREFAS.md`.
