@@ -266,6 +266,7 @@ class App {
         if (c.group.userData.detail) hide.push(c.group.userData.detail);
         for (const m of c.group.children) if (m.material === this.world.water) hide.push(m);
       }
+      for (const [k, c] of this.world.chunks) { const [i, j] = k.split(','); if (Math.hypot((+i + 0.5) * SIZE - p.x, (+j + 0.5) * SIZE - p.z) > 85) hide.push(c.group); } // reflexo só do que está perto
       // modelos miúdos e detalhados não entram no reflexo; só no alto ele é refeito todo quadro
       for (const [n, pool] of Object.entries(this.world.pools)) if (n.includes('^') || n.startsWith('bench') || n.startsWith('hydrant') || n.startsWith('bush')) hide.push(pool);
       if (s.reflect > 2 || (this.rf = !this.rf)) this.reflection.render(this.renderer, this.scene, this.camera, [0, 0.25, 0.4, 0.55][s.reflect], hide, this.sky.follow);

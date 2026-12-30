@@ -64,13 +64,13 @@ function buildMacro() {
     }
     return (b - a) / cells;
   };
-  const patches = Array.from({ length: 9 }, (_, i) => [rnd(i, 1, 5), rnd(i, 2, 5), 0.03 + rnd(i, 3, 5) * 0.09, 0.02 + rnd(i, 4, 5) * 0.06]);
+  const patches = Array.from({ length: 4 }, (_, i) => [rnd(i, 1, 5), rnd(i, 2, 5), 0.03 + rnd(i, 3, 5) * 0.09, 0.02 + rnd(i, 4, 5) * 0.06]);
   for (let y = 0; y < MS; y++) for (let x = 0; x < MS; x++) {
     const u = x / MS, v = y / MS, o = (y * MS + x) * 4;
     const wu = u + (tile(u, v, 14, 1) - 0.5) * 0.05 + (tile(u, v, 60, 2) - 0.5) * 0.012, wv = v + (tile(u, v, 14, 3) - 0.5) * 0.05 + (tile(u, v, 60, 4) - 0.5) * 0.012;
-    const big = 1 - Math.min(1, edge((wu + 1) % 1, (wv + 1) % 1, 5, 7) / 0.0042), fine = 1 - Math.min(1, edge((wu + 1) % 1, (wv + 1) % 1, 19, 9) / 0.0026);
+    const big = 1 - Math.min(1, edge((wu + 1) % 1, (wv + 1) % 1, 4, 7) / 0.0028);
     const zone = tile(u, v, 4, 5);
-    const crack = Math.max(big * Math.min(1, Math.max(0, zone - 0.3) * 4), fine * Math.min(1, Math.max(0, tile(u, v, 6, 6) - 0.55) * 6));
+    const crack = big * Math.min(1, Math.max(0, zone - 0.6) * 5); // só um trecho ou outro
     let patch = 0;
     for (const [px, py, hw, hh] of patches) {
       const dx = Math.abs(((wu * 0.3 + u * 0.7 - px + 1.5) % 1) - 0.5) - hw, dy = Math.abs(((wv * 0.3 + v * 0.7 - py + 1.5) % 1) - 0.5) - hh, d = Math.max(dx, dy);
@@ -145,13 +145,13 @@ export function pbrMaterial() {
         // desgaste em escala grande: trincas, remendos, manchas, peças de tons diferentes
         int L = int(vLayer + 0.5);
         vec4 mc = texture2D(macro, uv / 17.0), mf = texture2D(macro, uv.yx / 61.0 + 0.37);
-        float wall = step(an.y, 0.5), crack = 0.0, patchW = 0.0, stain = 0.18, piece = 0.0;
+        float crack = 0.0, patchW = 0.0, stain = 0.08, piece = 0.0;
         mH = 0.0; mRough = 0.0;
-        if (L == 1) { crack = 1.0; patchW = 1.0; stain = 0.35; }
-        else if (L == 2) { crack = 0.75; patchW = 0.25; stain = 0.3; piece = 0.16; }
-        else if (L == 3) { crack = 0.45; stain = 0.28; }
-        else if (L == 4) { stain = 0.3; piece = 0.3; }
-        else if (L == 8) { crack = 0.5; stain = 0.35; piece = 0.26; }
+        if (L == 1) { crack = 0.35; patchW = 0.4; stain = 0.14; }
+        else if (L == 2) { crack = 0.12; stain = 0.1; piece = 0.11; }
+        else if (L == 3) { stain = 0.07; }
+        else if (L == 4) { stain = 0.14; piece = 0.2; }
+        else if (L == 8) { stain = 0.12; piece = 0.16; }
         else if (L == 11 || L == 12) stain = 0.0;
         diffuseColor.rgb *= 1.0 + (mf.b - 0.5) * stain * 1.6 + (mc.b - 0.5) * stain + (mc.a - 0.5) * stain * 0.7;
         if (piece > 0.0) {
@@ -160,17 +160,12 @@ export function pbrMaterial() {
           diffuseColor.rgb *= 1.0 + (h - 0.5) * piece;
           diffuseColor.rgb *= mix(vec3(1.0), vec3(1.04, 1.0, 0.94), step(0.7, fract(h * 7.3)));
         }
-        if (patchW > 0.0) { float p = mc.g * patchW; diffuseColor.rgb *= 1.0 - p * 0.45; mRough -= p * 0.16; mH += p * 0.25; }
-        if (crack > 0.0) { float c = mc.r * crack; diffuseColor.rgb *= 1.0 - c * 0.8; mH -= c * 1.4;
-          if (L == 1) diffuseColor.rgb += vec3(0.035) * smoothstep(0.02, 0.35, c) * (1.0 - smoothstep(0.35, 0.8, c)); } // borda gasta, mais clara
-        if (wall > 0.5 && (L == 2 || L == 3 || L == 8)) { // escorrido de chuva e sujeira no pé da parede
-          float drip = smoothstep(0.52, 0.85, texture2D(macro, vec2(uv.x / 2.6, uv.y / 29.0)).a);
-          diffuseColor.rgb *= (1.0 - drip * 0.2) * mix(0.8, 1.0, smoothstep(0.0, 0.9, vW.y + (mc.b - 0.5)));
-        }
-        if (L == 6 || L == 9) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.05, 0.6), smoothstep(0.55, 0.85, mf.b) * 0.8);
-        if (L == 7) { float r = smoothstep(0.6, 0.78, mc.b + (mc.a - 0.5) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.07, 0.025), r * 0.75); mRough += r * 0.4; }
-        if (L == 5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.11, 0.035), smoothstep(0.66, 0.85, mf.b) * 0.55);
-        if (L == 1) { float oil = smoothstep(0.7, 0.86, mf.a * 0.3 + mc.b * 0.7); diffuseColor.rgb *= 1.0 - oil * 0.28; mRough -= oil * 0.3; }`)
+        if (patchW > 0.0) { float p = mc.g * patchW; diffuseColor.rgb *= 1.0 - p * 0.18; mRough -= p * 0.16; mH += p * 0.25; }
+        if (crack > 0.0) { float c = mc.r * crack; diffuseColor.rgb *= 1.0 - c * 0.45; mH -= c; }
+        if (L == 6 || L == 9) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.05, 0.6), smoothstep(0.55, 0.85, mf.b) * 0.3);
+        if (L == 7) { float r = smoothstep(0.6, 0.78, mc.b + (mc.a - 0.5) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.07, 0.025), r * 0.2); mRough += r * 0.1; }
+        if (L == 5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.11, 0.035), smoothstep(0.66, 0.85, mf.b) * 0.18);
+        if (L == 1) { float oil = smoothstep(0.7, 0.86, mf.a * 0.3 + mc.b * 0.7); diffuseColor.rgb *= 1.0 - oil * 0.1; mRough -= oil * 0.15; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b + mRough, 0.3, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 bump = (sf.rg * 2.0 - 1.0) * 1.3;

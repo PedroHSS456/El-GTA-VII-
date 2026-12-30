@@ -196,7 +196,7 @@ export class Builder {
   }
   // cilindro / cone de poucos lados (copa de árvore, poste, roda)
   cyl(x, y, z, r0, r1, h, color, sides = 6, opt = {}) {
-    if (sides >= 5) sides = Math.max(14, sides);
+    if (sides >= 5) { const m = Math.max(r0, r1); sides = Math.min(Math.max(14, sides), m < 0.06 ? 5 : m < 0.16 ? 7 : m < 0.5 ? 11 : 16); } // fino não precisa de tantos lados
     const buf = opt.glow ? this.glow : this.solid;
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2, b = ((i + 1) / sides) * Math.PI * 2;

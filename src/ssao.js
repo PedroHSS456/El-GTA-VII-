@@ -104,7 +104,7 @@ export class SSAO {
 
   setQuality(q) {
     this.quality = q;
-    const values = { off: [false, 0, 0], low: [true, 3, 0.8], medium: [true, 6, 1], high: [true, 12, 1.25] };
+    const values = { off: [false, 0, 0], low: [true, 3, 0.8], medium: [true, 5, 1], high: [true, 12, 1.25] };
     const v = values[q] || values.medium;
     this.enabled = v[0];
     if (!this.enabled) return;
@@ -124,8 +124,8 @@ export class SSAO {
 
   resize() {
     this.renderer.getDrawingBufferSize(this.size);
-    const w = Math.max(2, Math.floor(this.size.x / 2));
-    const h = Math.max(2, Math.floor(this.size.y / 2));
+    const q = this.quality === 'high' ? 2 : 3, w = Math.max(2, Math.floor(this.size.x / q));
+    const h = Math.max(2, Math.floor(this.size.y / q));
     this.aoRT.setSize(w, h);
     this.blurRT.setSize(w, h);
     this.aoMaterial.uniforms.resolution.value.set(this.size.x, this.size.y);

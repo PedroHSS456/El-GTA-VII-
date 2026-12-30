@@ -45,7 +45,7 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
 Estilo **GTA 6**, ambientado em **Tóquio** (pedido do Pedro em 30/12): mapa fixo e finito em `src/city.js`
 (bairros na grade `MAP`, cartões-postais em `MARKS`). Cinematográfico, menus limpos, texto de objetivo embaixo da tela.
 Texturas PBR em `pbr.js`: `opts.pbr` é o NÍVEL (0 a 3), nunca grave true/false nele (isso desligava tudo).
-pôr do sol rosa e laranja). Cinematográfico, menus limpos, texto de objetivo embaixo da tela.
+Sem aparência de cidade velha (rachadura só de leve). Mão inglesa, como no Japão. Detalhes de rua e prédios em `src/tokyo.js`.
 Modelos com detalhe (pessoas com rosto e articulações, folhas uma a uma, sacadas, telhas etc.).
 Botões na tela: de vidro, brancos, layout Xbox, ajustáveis (tamanho, posição, cor, transparência).
 Não usar a identidade antiga (Stray/Japão/lofi/seeds), que foi substituída.

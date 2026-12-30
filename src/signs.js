@@ -1,14 +1,14 @@
 // Letreiros neon (nomes inventados) num único atlas 512x512.
 import * as THREE from 'three';
 
-const V = ['MOTEL', 'HOTEL', 'BAR', 'PIZZA', 'SURF', 'CLUB', 'TACOS', 'PAWN'];
-const H = ['OCEAN PALMS', 'SUNSET DINER', '24/7 MART', 'NEXUS RADIO', 'BAHIA LOUNGE', 'MARINA GYM', 'STOP', 'PALMA VISTA'];
+const V = ['ホテル', '焼肉', 'BAR', '麻雀', 'まんが', 'CLUB', 'たこ焼', '質屋'];
+const H = ['丸の内ホテル', 'すし処 あおい', '24時間営業', 'NEXUS RADIO', 'ゲームセンター', 'ドラッグストア', 'STOP', '東京駅前通り'];
 const JV = ['カラオケ', 'ラーメン', '居酒屋', 'ホテル', '寿司', '書店', '電器', '喫茶店'];
 const JH = ['らーめん 一番', 'コンビニ 24', 'たこ焼き', 'さくら薬局', '寿司 まる', '本と文具', '酒の田中', 'お茶 はなみ'];
 const NEON = ['#ff4fa3', '#3fe0ff', '#ffb24a', '#b98bff', '#62ffb0', '#ff6b6b', '#fff06a', '#ff8ad8'];
 
 export function signAtlas() {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1024;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1152;
   const g = cv.getContext('2d');
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const frame = (x, y, w, h, c) => { g.fillStyle = '#17101f'; g.fillRect(x, y, w, h); g.strokeStyle = c; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, w - 10, h - 10); g.fillStyle = c; };
@@ -37,14 +37,18 @@ export function signAtlas() {
   });
   g.fillStyle = '#c4332b'; g.fillRect(0, 960, 256, 64); g.fillStyle = '#f4f1e8'; g.font = '900 46px sans-serif'; g.fillText('止まれ', 128, 993);
   g.fillStyle = '#c4332b'; g.fillRect(256, 960, 128, 64); g.fillStyle = '#f4f1e8'; g.fillText('STOP', 320, 993, 118);
-  g.fillStyle = '#1f6b45'; g.fillRect(384, 960, 128, 64); g.fillStyle = '#f4f1e8'; g.font = '700 26px sans-serif'; g.fillText('PALM AV', 448, 993, 118);
+  g.fillStyle = '#1f6b45'; g.fillRect(384, 960, 128, 64); g.fillStyle = '#f4f1e8'; g.font = '700 26px sans-serif'; g.fillText('中央通り', 448, 993, 118);
+  g.fillStyle = '#f4f1e8'; g.fillRect(0, 1024, 256, 64); g.fillStyle = '#2f6b4a'; g.font = '900 30px sans-serif'; g.fillText('よろずマート 24', 128, 1057, 236);
+  g.fillStyle = '#23355c'; g.fillRect(256, 1024, 128, 64); g.fillStyle = '#f4f1e8'; g.fillText('交番 KOBAN', 320, 1057, 116);
+  g.fillStyle = '#23355c'; g.fillRect(384, 1024, 128, 64); g.fillStyle = '#ffd24a'; g.fillText('P 空車', 448, 1057, 110);
+  g.fillStyle = '#e6e1d8'; g.font = '900 56px sans-serif'; g.fillText('止まれ', 128, 1122, 240); // pintura no chão: fundo vazio
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;
 }
 
-const uv = (x, y, w, h) => [x / 512, 1 - (y + h) / 1024, (x + w) / 512, 1 - y / 1024]; // recorte em pixels do canvas
+const uv = (x, y, w, h) => [x / 512, 1 - (y + h) / 1152, (x + w) / 512, 1 - y / 1152]; // recorte em pixels do canvas
 export const vertical = (i) => uv((i % 8) * 64, 0, 64, 256);
 export const horizontal = (i) => uv((i % 2) * 256, 256 + ((i % 8) >> 1) * 64, 256, 64);
 export const STOP = horizontal(6);
-export const JP = { vertical: (i) => uv((i % 8) * 64, 512, 64, 256), shop: (i) => uv((i % 2) * 256, 768 + ((i % 8) >> 1) * 48, 256, 48), tomare: uv(0, 960, 256, 64), stop: uv(256, 960, 128, 64), street: uv(384, 960, 128, 64) };
+export const JP = { vertical: (i) => uv((i % 8) * 64, 512, 64, 256), shop: (i) => uv((i % 2) * 256, 768 + ((i % 8) >> 1) * 48, 256, 48), tomare: uv(0, 960, 256, 64), stop: uv(256, 960, 128, 64), street: uv(384, 960, 128, 64), konbini: uv(0, 1024, 256, 64), koban: uv(256, 1024, 128, 64), park: uv(384, 1024, 128, 64), paint: uv(0, 1090, 256, 62) };

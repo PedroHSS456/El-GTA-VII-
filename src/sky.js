@@ -87,6 +87,8 @@ export class Sky {
     const fuji = (r0, r1, h, y, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 40, 1, true), mat); m.position.set(Math.sin(5.75) * 372, y + h / 2, -Math.cos(5.75) * 372); this.mountains.add(m); };
     this.snow = new THREE.MeshBasicMaterial({ fog: false });
     fuji(150, 27, 74, -8, this.farMat); fuji(46, 12, 25, 57.5, this.snow);
+    // Tokyo Skytree ao longe
+    for (const [r0, r1, h, y] of [[9, 3.4, 110, -6], [7, 7, 6, 74], [4.6, 4.6, 5, 98], [1.2, 0.6, 34, 104]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 8), this.farMat); m.position.set(Math.sin(0.95) * 360, y + h / 2, -Math.cos(0.95) * 360); this.mountains.add(m); }
     const stars = new Float32Array(900);
     for (let i = 0; i < 300; i++) {
       const a = Math.random() * 6.283, y = 0.15 + Math.random() * 0.85, q = Math.sqrt(1 - y * y);

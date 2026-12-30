@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as K from './kit.js';
 import * as City from './city.js';
+import { makeTrain } from './tokyo.js';
 import { PROP_MATERIAL_PRESETS } from './props.js';
 import { wetInject, lampInject, waterMaterial } from './wet.js';
 import { pbrMaterial, prepare, isReady } from './pbr.js';
@@ -265,11 +266,12 @@ export class World {
     const detail = put(b.detail, this.solid, { receive: true });
     if (detail) lit.push(detail);
     const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true })).filter(Boolean);
-    put(b.glow, this.glow); put(g.glow, this.glow); put(b.sign, this.sign); put(g.paint, this.paint, { receive: true });
+    const small = [put(b.glow, this.glow), put(g.glow, this.glow), put(b.sign, this.sign)].filter(Boolean), paint = put(g.paint, this.paint, { receive: true });
     const wet = put(b.water, this.water);
     const natural = kind === 'fora';
     if (natural && this.terrainData) group.add(this.terrainMesh(cx, cz));
-    group.userData = { detail, lit, facades };
+    group.userData = { detail, lit, facades, small, paint };
+    for (const m of group.children) m.matrixAutoUpdate = false; // nada aqui se mexe
     return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
   }
 
@@ -424,6 +426,8 @@ export class World {
   }
 
   update(x, z, all = false) {
+    if (!this.train) this.group.add(this.train = makeTrain(this.lambert, this.glow));
+    this.train.position.x = ((performance.now() / 1000 * 17) % 900) - 80; // o trem passa
     const cx = Math.floor(x / SIZE), cz = Math.floor(z / SIZE), key = `${cx},${cz},${this.radius}`;
     if (key !== this.center) {
       this.center = key; this.queue = [];
@@ -487,7 +491,7 @@ export class World {
   cull(camera) {
     const x = camera.position.x, z = camera.position.z, { lod, occlusion, pbr } = this.opts, k = [1, 1.5, 1, 0.65][lod], reach = [0, 24, 44, 80][pbr];
     for (const c of this.chunks.values()) {
-      const { detail, lit } = c.group.userData;
+      const { detail, lit, small, paint } = c.group.userData;
       let near = true, mid = true;
       if (lit.length) {
         const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
@@ -495,6 +499,11 @@ export class World {
         mid = d < Math.min(reach, lod ? 70 * k : 1e9);
       }
       if (detail) detail.visible = near;
+      if (lit.length) { // luzes, letreiros e pintura somem ao longe
+        const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
+        for (const m of small) m.visible = !lod || d < 100 * k;
+        if (paint) paint.visible = !lod || d < 55 * k;
+      }
       const m = mid ? this.solid : this.lambert;
       for (const mesh of lit) mesh.material = m;
     }

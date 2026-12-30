@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import { horizontal, vertical, JP } from './signs.js';
+import { streetDetail, zakkyo, konbini, koban, mansion, parking, bicycle } from './tokyo.js';
 
 const MAP = `
 FFFFRRRFFFFFFFF
@@ -99,6 +100,7 @@ export function mailbox(b, jp) {
 
 // enfeita uma rua (s: eixo local x); chamada para cada trecho
 export function street(s, g, r, kind, minor) {
+  streetDetail(s, g, r, kind, minor);
   const jp = JAPAN.has(kind), busy = URBAN.has(kind);
   if (jp && kind !== 'centro' && kind !== 'orla') { for (const x of [12, 36]) utilityPole(s.at(x, -6), 24); if (kind !== 'campo' && r.chance(0.55)) vending(s.at(r.range(16, 30), 6.1, 2), r.pick([RED, '#3d6fb4', WHITE])); }
   if (!busy && !jp) return;
@@ -249,6 +251,30 @@ export function bosque(a, r) {
   for (let k = 0; k < 90; k++) a.item('grass', r.range(5, 44), r.range(5, 44), r.range(0.8, 1.5));
   if (r.chance(0.15)) { torii(a.at(24, 30), 0.7); stoneLamp(a.at(21, 26)); }
 }
+// Ginza e arredores: parede contínua de zakkyo com konbini e koban; às vezes torres
+export function centro(a, r) {
+  if (r.chance(0.3)) { for (let i = 0; i < 4; i++) { const north = i < 2, lot = a.at(i % 2 ? 33.5 : 14.5, north ? 14.5 : 33.5, north ? 2 : 0), style = r.pick(['glass', 'office']); K.tower(lot, r, r.range(12, 13.5), r.range(11, 13), r.int(7, 16), style, style === 'glass' ? r.pick(K.GLASSY) : r.pick(K.PASTEL), i); } return; }
+  for (const [z, dir] of [[13, 2], [35, 0]]) for (let i = 0; i < 4; i++) {
+    const lot = a.at(11.5 + i * 8.25, z, dir), roll = r.range(0, 1);
+    if (roll < 0.1) konbini(lot.at(0, 1.5), r, 8, 8);
+    else if (roll < 0.14) koban(lot.at(0, 3));
+    else zakkyo(lot, r, r.range(7, 7.8), r.range(10, 11.5), r.int(4, 9));
+  }
+}
+// Setagaya: casas apertadas, um mansion, estacionamento de moeda e muitos fios
+export function suburbio(a, r) {
+  for (let i = 0; i < 3; i++) { const lot = a.at(13 + i * 11.3, 35.5, 0); jpHouse(lot, r, r.range(6.6, 8), r.range(7, 8)); for (let x = -5.4; x <= 5.4; x += 0.9) if (Math.abs(x) > 2.4) lot.box(x, 0, 5.6, 0.86, 1.1, 0.16, '#b4aea4', { solid: true }); lot.item('bush', 3.4, 4.9, 0.8); bicycle(lot.at(-3.6, 4.6), '#4a7a96'); }
+  if (r.chance(0.3)) parking(a, r); else mansion(a.at(24, 13, 2), r, r.range(24, 30), 8.5, r.int(3, 6));
+  utilityPole(a.at(8, 24), 33);
+  for (let x = 12; x < 40; x += 3) a.item('grass', x, 23 + r.range(-1.5, 1.5), 1.1);
+}
+// Shimokitazawa: lojinhas baixas coladas, lanternas sobre a viela
+export function latino(a, r) {
+  for (const [z, dir] of [[14.5, 0], [33.5, 2]]) for (let i = 0; i < 5; i++) zakkyo(a.at(11.4 + i * 6.7, z, dir), r, 6.3, r.range(8, 9), r.int(2, 3));
+  for (let x = 12; x < 40; x += 6) { a.line(x, 4.4, 19.4, x, 4.4, 28.6, DARK, 0.012); for (let z = 21; z <= 27; z += 2) lantern(a, x, 3.85, z); }
+  for (let i = 0; i < 4; i++) bicycle(a.at(14 + i * 7, i % 2 ? 20.2 : 27.8), r.pick(['#c4332b', '#4a7a96', '#2b2a33']));
+}
+
 // ---------- cartões-postais de Tóquio ----------
 function strut(b, p, q, r, color) { // barra entre dois pontos quaisquer
   const d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), g = new THREE.CylinderGeometry(r, r, d.length(), 6, 1, true);

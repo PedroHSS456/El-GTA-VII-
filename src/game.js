@@ -275,8 +275,8 @@ export class Game {
     while (this.traffic.length < 9) {
       const along = near.length && Math.random() < 0.7, dir = Math.random() < 0.5 ? 1 : -1, type = CARS[(Math.random() * 3) | 0];
       let x, z, h;
-      if (along) { const a = near[(Math.random() * near.length) | 0]; x = a - dir * 2.3; z = pz - dir * rand(30, 100); h = dir > 0 ? 0 : Math.PI; }
-      else { x = px - dir * rand(30, 100); z = zline + dir * 2.3; h = (dir * Math.PI) / 2; if (x < this.avenues[0]) break; }
+      if (along) { const a = near[(Math.random() * near.length) | 0]; x = a + dir * 2.3; z = pz - dir * rand(30, 100); h = dir > 0 ? 0 : Math.PI; }
+      else { x = px - dir * rand(30, 100); z = zline - dir * 2.3; h = (dir * Math.PI) / 2; if (x < this.avenues[0]) break; }
       const c = this.spawnCar(type, ['#ff4d6d', '#f4f4f2', '#27b4c9', '#ffb52e', '#2f3440', '#8d5cf0', '#3fae6a'][(Math.random() * 7) | 0], x, z, h);
       c.max = rand(7, 11); this.traffic.push(c);
     }
