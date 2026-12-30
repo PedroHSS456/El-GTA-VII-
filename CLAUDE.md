@@ -51,9 +51,7 @@ Botões na tela: de vidro, brancos, layout Xbox, ajustáveis (tamanho, posição
 Não usar a identidade antiga (Stray/Japão/lofi/seeds), que foi substituída.
 
 ## História e jogo
-"Maré Alta": Léo volta a Tóquio depois de 7 anos embarcado; a irmã Nina deve ao Dom Sal.
-12 missões em 4 atos (A volta, Maré baixa, A tripulação, Maré alta), com cenas e 2 finais, tudo em `story.js`.
-Para continuar: manter o tom (humor seco, gente comum), falas curtas, estilo GTA com roubos,
-serviços e venda da "Brisa" (droga inventada). **Sem tortura.** Interações precisam fazer sentido.
+História nova "Dinheiro Sujo" (substitui "Maré Alta"): missões, falas e regras em `HISTORIA.md`; `story.js` ainda tem a antiga.
+Manter o tom (humor seco, gente comum), falas curtas, estilo GTA, "Brisa" (droga inventada). **Sem tortura.** Tudo precisa fazer sentido.
 Música épica só em cenas e momentos grandes; fora disso, só sons do ambiente (rádios/músico na rua podem tocar),
 com reverberação por lugar e som estéreo.

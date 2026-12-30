@@ -13,15 +13,9 @@
 
 **Etapa 4 — só quando ele mandar.** Continuar a história que as outras IAs estão montando, com o que sobrar.
 
-## Em andamento (Claude do chat, 30/12 13h30): história NOVA "Dinheiro Sujo" (mexendo em story.js e game.js)
-Pedro: a história atual "tá sem crimes e sem graça", quer estilo GTA (roubos, carros roubados, tráfico de Brisa).
-Pode reescrever tudo. Regras que continuam: Tóquio, falas curtas, humor seco, sem tortura.
-- [ ] `story.js`: 4 atos, 15 missões, 3 finais. Léo, Nina, Zé, Rato, Bianca, Célia (ex-arrombadora), Tito,
-  Dom Sal e Det. Amaral (agora corrupto). I: chega quebrado. II: monta o tráfico e paga propina.
-  III: Bianca trai, Sal leva a Nina. IV: assalto ao Banco Brandt e acerto no porto.
-- [ ] `game.js`: passo novo `['steal', lugar, carro, cor, texto]` e `save.story = 2` (save antigo volta à missão 1)
-- [ ] `tools/teste.js`, `CLAUDE.md`, push e link do APK
-Nota: terceira pessoa e botões (itens 1 e 2 de "Pendente") já entraram nos commits de 29/12 17h.
+## A fazer: história nova "Dinheiro Sujo" (Claude do chat parou em 30/12 18h30)
+Plano completo, falas e regras em `HISTORIA.md`. Nada no código ainda; `story.js` está liberado.
+Interior do banco: outro Claude (pedido do Pedro). Terceira pessoa e botões já entraram (commits de 29/12 17h).
 
 ## Feito (ChatGPT, 30/12): Master Switch do otimizador e controle independente de frustum culling. A chave mestre restaura a configuração-base; os níveis existentes foram preservados.
 
