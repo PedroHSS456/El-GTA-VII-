@@ -10,7 +10,6 @@ import { Reflection } from './wet.js';
 import { Game, newSave } from './game.js';
 import { Post } from './post.js';
 import { ParticlePresets } from './particles.js';
-import { PBRMaterialSystem } from './material-system.js';
 import { Optimizer } from './optimizer.js';
 
 const SAVE = 'elgta7';
@@ -32,7 +31,6 @@ class App {
       if (typeof this.settings[k] === 'boolean') this.settings[k] = this.settings[k] ? 2 : 0;
     localStorage.setItem(SAVE + 'boot', '1');
     this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
-    this.matSys = new PBRMaterialSystem(this.renderer, { assetPath: 'assets/materials/' });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.2, 900);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
@@ -86,7 +84,6 @@ class App {
   // mapa fixo: a cidade é sempre Porto Palma
   loadWorld() {
     this.world = new World(this.scene, 'porto-palma', this.optim());
-    this.world.setMaterialSystem(this.matSys);
     this.world.radius = this.settings.view;
     this.world.setPbr(this.settings.pbr > 0);
     const pos = this.data.save?.pos, at = pos || this.world.spawn;
@@ -237,13 +234,11 @@ class App {
     this.world.update(p.x, p.z);
     const rain = this.rainAmount();
     this.sky.update(dt, this.hour, rain, this.camera, this.world, (s.view + 0.4) * SIZE);
-    this.matSys.setWetness(this.sky.wet || 0);
-    this.matSys.setEmissiveGlobalScale(1);
-    this.matSys.update(dt);
     // A chuva antiga em linhas fica desligada: o sistema de pontos assume a renderização.
     this.sky.rainMesh.visible = false;
     this.particles.rain.setSpawnRate(this.sky.rain > 0.02 ? 1200 * this.sky.rain * (this.optimizer?.particleScale || 1) : 0);
-    this.particles.rain.update(dt, this.camera);
+    this.particles.rain.mesh.visible = this.sky.rain > 0.02;
+    if (this.particles.rain.mesh.visible) this.particles.rain.update(dt, this.camera);
     this.audio.setRain(this.sky.rain); this.audio.night = this.sky.night;
 
     const district = this.world.district(Math.floor(p.x / SIZE), Math.floor(p.z / SIZE));
@@ -271,8 +266,9 @@ class App {
         if (c.group.userData.detail) hide.push(c.group.userData.detail);
         for (const m of c.group.children) if (m.material === this.world.water) hide.push(m);
       }
-      // no nível baixo o reflexo é atualizado quadro sim, quadro não
-      if (s.reflect > 1 || (this.rf = !this.rf)) this.reflection.render(this.renderer, this.scene, this.camera, [0, 0.25, 0.4, 0.55][s.reflect], hide, this.sky.follow);
+      // modelos miúdos e detalhados não entram no reflexo; só no alto ele é refeito todo quadro
+      for (const [n, pool] of Object.entries(this.world.pools)) if (n.includes('^') || n.startsWith('bench') || n.startsWith('hydrant') || n.startsWith('bush')) hide.push(pool);
+      if (s.reflect > 2 || (this.rf = !this.rf)) this.reflection.render(this.renderer, this.scene, this.camera, [0, 0.25, 0.4, 0.55][s.reflect], hide, this.sky.follow);
     } else this.reflection.off();
     this.post.render(this.scene, this.camera, this.sky, now / 1000, s);
     if (this.booting !== false) {

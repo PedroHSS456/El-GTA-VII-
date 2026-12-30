@@ -45,6 +45,48 @@ const LAYERS = [
   (x, y) => { const h = 0.5 + 0.25 * (Math.sin((x + n(x, y, 8, 19) * 90) / 256 * Math.PI * 12) + n(x, y, 24, 20) - 0.5); return [h, 0.15, 0.9 + h * 0.18]; }, // água
 ];
 
+// textura "grande" (repete a cada 17 m): R rachaduras, G remendos, B manchas largas, A variação miúda
+const MS = 512;
+function buildMacro() {
+  const data = new Uint8Array(MS * MS * 4);
+  const tile = (u, v, f, salt) => { // ruído sem emenda, u e v em 0..1
+    const x = u * f, y = v * f;
+    return (noise(11, x, y, salt) * (1 - u) + noise(11, x - f, y, salt) * u) * (1 - v) + (noise(11, x, y - f, salt) * (1 - u) + noise(11, x - f, y - f, salt) * u) * v;
+  };
+  const rnd = (i, j, s) => { const h = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const edge = (u, v, cells, s) => { // distância até a borda da célula de Voronoi: desenha as trincas
+    const x = u * cells, y = v * cells, ix = Math.floor(x), iy = Math.floor(y);
+    let a = 9, b = 9;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = (ix + i + cells) % cells, cy = (iy + j + cells) % cells;
+      const d = Math.hypot(ix + i + rnd(cx, cy, s) - x, iy + j + rnd(cx, cy, s + 1) - y);
+      if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    return (b - a) / cells;
+  };
+  const patches = Array.from({ length: 9 }, (_, i) => [rnd(i, 1, 5), rnd(i, 2, 5), 0.03 + rnd(i, 3, 5) * 0.09, 0.02 + rnd(i, 4, 5) * 0.06]);
+  for (let y = 0; y < MS; y++) for (let x = 0; x < MS; x++) {
+    const u = x / MS, v = y / MS, o = (y * MS + x) * 4;
+    const wu = u + (tile(u, v, 14, 1) - 0.5) * 0.05 + (tile(u, v, 60, 2) - 0.5) * 0.012, wv = v + (tile(u, v, 14, 3) - 0.5) * 0.05 + (tile(u, v, 60, 4) - 0.5) * 0.012;
+    const big = 1 - Math.min(1, edge((wu + 1) % 1, (wv + 1) % 1, 5, 7) / 0.0042), fine = 1 - Math.min(1, edge((wu + 1) % 1, (wv + 1) % 1, 19, 9) / 0.0026);
+    const zone = tile(u, v, 4, 5);
+    const crack = Math.max(big * Math.min(1, Math.max(0, zone - 0.3) * 4), fine * Math.min(1, Math.max(0, tile(u, v, 6, 6) - 0.55) * 6));
+    let patch = 0;
+    for (const [px, py, hw, hh] of patches) {
+      const dx = Math.abs(((wu * 0.3 + u * 0.7 - px + 1.5) % 1) - 0.5) - hw, dy = Math.abs(((wv * 0.3 + v * 0.7 - py + 1.5) % 1) - 0.5) - hh, d = Math.max(dx, dy);
+      if (d < 0.004) patch = Math.max(patch, d > -0.003 ? 1 : 0.55); // borda de piche mais escura que o miolo
+    }
+    data[o] = crack * 255; data[o + 1] = patch * 255;
+    data[o + 2] = Math.max(0, Math.min(1, (tile(u, v, 3, 8) * 0.6 + tile(u, v, 9, 9) * 0.3 + tile(u, v, 37, 10) * 0.1 - 0.5) * 2 + 0.5)) * 255;
+    data[o + 3] = (tile(u, v, 48, 11) * 0.65 + tile(u, v, 170, 12) * 0.35) * 255;
+  }
+  const t = new THREE.DataTexture(data, MS, MS, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
 function buildTexture(done) {
   const data = new Uint8Array(PX * PX * 4 * LAYERS.length), h = new Float32Array(PX * PX);
   const make = (fn, layer) => {
@@ -68,12 +110,13 @@ function buildTexture(done) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    macro = buildMacro();
     done(t);
   };
   setTimeout(step, 500);
 }
 
-let texture = null, building = false;
+let texture = null, macro = null, building = false;
 const waiting = [];
 // chama `ready` quando as texturas estiverem prontas
 export function prepare(ready) {
@@ -88,21 +131,53 @@ export const isReady = () => !!texture;
 export function pbrMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.surf = { value: texture }; s.uniforms.skyTop = env.top; s.uniforms.skyLow = env.low;
+    s.uniforms.surf = { value: texture }; s.uniforms.macro = { value: macro }; s.uniforms.skyTop = env.top; s.uniforms.skyLow = env.low;
     s.vertexShader = 'attribute float layer; flat varying float vLayer; varying vec3 vW, vN;\n' + s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = layer; vW = position; vN = normal;');
-    s.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray surf; uniform vec3 skyTop, skyLow; flat varying float vLayer; varying vec3 vW, vN; vec4 sf; vec3 tA, bA;\n' + s.fragmentShader
+    s.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray surf; uniform sampler2D macro; float mH, mRough; uniform vec3 skyTop, skyLow; flat varying float vLayer; varying vec3 vW, vN; vec4 sf; vec3 tA, bA;\n' + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 an = abs(vN); vec2 uv;
         if (an.y > an.x && an.y > an.z) { uv = vW.xz; tA = vec3(1,0,0); bA = vec3(0,0,1); }
         else if (an.x > an.z) { uv = vW.zy; tA = vec3(0,0,1); bA = vec3(0,1,0); }
         else { uv = vW.xy; tA = vec3(1,0,0); bA = vec3(0,1,0); }
         sf = texture(surf, vec3(uv * 0.5, floor(vLayer + 0.5)));
-        diffuseColor.rgb *= max(0.25, 1.0 + (sf.a * 1.5 - 1.0) * 2.1);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b, 0.38, 1.0);')
+        diffuseColor.rgb *= max(0.25, 1.0 + (sf.a * 1.5 - 1.0) * 2.1);
+        // desgaste em escala grande: trincas, remendos, manchas, peças de tons diferentes
+        int L = int(vLayer + 0.5);
+        vec4 mc = texture2D(macro, uv / 17.0), mf = texture2D(macro, uv.yx / 61.0 + 0.37);
+        float wall = step(an.y, 0.5), crack = 0.0, patchW = 0.0, stain = 0.18, piece = 0.0;
+        mH = 0.0; mRough = 0.0;
+        if (L == 1) { crack = 1.0; patchW = 1.0; stain = 0.35; }
+        else if (L == 2) { crack = 0.75; patchW = 0.25; stain = 0.3; piece = 0.16; }
+        else if (L == 3) { crack = 0.45; stain = 0.28; }
+        else if (L == 4) { stain = 0.3; piece = 0.3; }
+        else if (L == 8) { crack = 0.5; stain = 0.35; piece = 0.26; }
+        else if (L == 11 || L == 12) stain = 0.0;
+        diffuseColor.rgb *= 1.0 + (mf.b - 0.5) * stain * 1.6 + (mc.b - 0.5) * stain + (mc.a - 0.5) * stain * 0.7;
+        if (piece > 0.0) {
+          vec2 cell = L == 4 ? vec2(floor(uv.x * 0.45), floor(uv.y * 6.1)) : L == 8 ? floor(uv * vec2(1.33, 2.0)) : floor(uv);
+          float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+          diffuseColor.rgb *= 1.0 + (h - 0.5) * piece;
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(1.04, 1.0, 0.94), step(0.7, fract(h * 7.3)));
+        }
+        if (patchW > 0.0) { float p = mc.g * patchW; diffuseColor.rgb *= 1.0 - p * 0.45; mRough -= p * 0.16; mH += p * 0.25; }
+        if (crack > 0.0) { float c = mc.r * crack; diffuseColor.rgb *= 1.0 - c * 0.8; mH -= c * 1.4;
+          if (L == 1) diffuseColor.rgb += vec3(0.035) * smoothstep(0.02, 0.35, c) * (1.0 - smoothstep(0.35, 0.8, c)); } // borda gasta, mais clara
+        if (wall > 0.5 && (L == 2 || L == 3 || L == 8)) { // escorrido de chuva e sujeira no pé da parede
+          float drip = smoothstep(0.52, 0.85, texture2D(macro, vec2(uv.x / 2.6, uv.y / 29.0)).a);
+          diffuseColor.rgb *= (1.0 - drip * 0.2) * mix(0.8, 1.0, smoothstep(0.0, 0.9, vW.y + (mc.b - 0.5)));
+        }
+        if (L == 6 || L == 9) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.05, 0.6), smoothstep(0.55, 0.85, mf.b) * 0.8);
+        if (L == 7) { float r = smoothstep(0.6, 0.78, mc.b + (mc.a - 0.5) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.07, 0.025), r * 0.75); mRough += r * 0.4; }
+        if (L == 5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.11, 0.035), smoothstep(0.66, 0.85, mf.b) * 0.55);
+        if (L == 1) { float oil = smoothstep(0.7, 0.86, mf.a * 0.3 + mc.b * 0.7); diffuseColor.rgb *= 1.0 - oil * 0.28; mRough -= oil * 0.3; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b + mRough, 0.3, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 bump = (sf.rg * 2.0 - 1.0) * 1.3;
-        normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));`)
+        normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));
+        vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px);
+        float det = dot(px, r1);
+        normal = normalize(abs(det) * normal - 0.012 * sign(det) * (dFdx(mH) * r1 + dFdy(mH) * r2));`)
       .replace('#include <opaque_fragment>', `
         // superfícies lisas (vidro, água, pintura) refletem as cores do céu
         float gloss = max(0.0, 0.72 - sf.b);

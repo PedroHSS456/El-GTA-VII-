@@ -30,7 +30,7 @@ export class Post {
 
     this.bright = pass(`uniform sampler2D map; uniform float limit;
       void main(){ vec3 c = texture2D(map, vUv).rgb;
-        float ao = texture2D(aoMap, vUv).r; c *= mix(1.0, ao, aoStrength); float m = max(c.r, max(c.g, c.b));
+        float m = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(limit, limit + .8, m), 1.); }`, { map: { value: this.main.texture }, limit: { value: 1 } });
 
     // marcha em direção ao sol somando só o céu visível (o que não tem geometria na frente)

@@ -104,7 +104,7 @@ export class SSAO {
 
   setQuality(q) {
     this.quality = q;
-    const values = { off: [false, 0, 0], low: [true, 4, 0.8], medium: [true, 8, 1], high: [true, 12, 1.25] };
+    const values = { off: [false, 0, 0], low: [true, 3, 0.8], medium: [true, 6, 1], high: [true, 12, 1.25] };
     const v = values[q] || values.medium;
     this.enabled = v[0];
     if (!this.enabled) return;

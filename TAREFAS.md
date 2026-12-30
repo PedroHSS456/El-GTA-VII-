@@ -3,6 +3,12 @@
 ## Em andamento (Claude, 29/12 20h): MAPA NOVO fixo e finito (Tóquio + Nova York), a pedido do Pedro
 NÃO mexer em world.js, kit.js, signs.js, story.js nem no terreno/erosão até sair daqui.
 
+Lista do Pedro (30/12 00h), nesta ordem:
+- [ ] consertar erros, conflitos entre as IAs e coisas sem sentido (bloom, sistema de materiais duplicado)
+- [ ] otimização pesada
+- [ ] texturas PBR com detalhe grande (rachaduras, remendos, manchas, variação de cor, imperfeições)
+- [ ] o jogo se passa em Tóquio, com os lugares mais bonitos (ver mais fotos)
+
 ## Feito, falta publicar o APK (Claude, 29/12): modelos detalhados e dia de 1h30
 
 ## Ver depois (achado pelo Claude, não corrigir ainda)

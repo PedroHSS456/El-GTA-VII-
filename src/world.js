@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as K from './kit.js';
+import * as City from './city.js';
 import { PROP_MATERIAL_PRESETS } from './props.js';
 import { wetInject, lampInject, waterMaterial } from './wet.js';
 import { pbrMaterial, prepare, isReady } from './pbr.js';
@@ -13,10 +14,10 @@ import { HydraulicErosion, ErosionPresets } from './hydraulic-erosion.js';
 
 export const SIZE = 48;
 const ROAD = 8, WALK = 2.4;
-export const DISTRICT_NAMES = { mar: 'Mar', praia: 'Praia', orla: 'Orla', centro: 'Centro', suburbio: 'Subúrbio', pantano: 'Pântano', porto: 'Porto Brandt', latino: 'La Palmita', comercio: 'Zona Comercial', mansoes: 'Colina das Palmas', industrial: 'Distrito Industrial', parque: 'Parque' };
+export const DISTRICT_NAMES = City.NAMES;
 const CAP = { palm: 900, tree: 500, mangrove: 500, bush: 800, grass: 2600, lamp: 400, hydrant: 150, bench: 150, dumpster: 120, umbrella: 200, sedan: 140, sport: 100, truck: 80 };
 // quantos usam o modelo detalhado e até que distância
-const NEAR = { palm: [8, 22], tree: [6, 18], mangrove: [8, 18], bush: [24, 15], grass: [200, 14], lamp: [20, 30], hydrant: [12, 22], bench: [12, 22], dumpster: [10, 24], umbrella: [24, 28], sedan: [6, 26], sport: [4, 26], truck: [4, 26] };
+const NEAR = { palm: [4, 16], tree: [6, 18], mangrove: [8, 18], bush: [24, 15], grass: [200, 14], lamp: [20, 30], hydrant: [12, 22], bench: [12, 22], dumpster: [10, 24], umbrella: [24, 28], sedan: [3, 18], sport: [3, 18], truck: [3, 18] };
 // até onde cada peça aparece quando o nível de detalhe está ligado
 const REACH = { grass: 34, hydrant: 60, bench: 70, dumpster: 70, bush: 90, umbrella: 110 };
 const IMPOSTOR = { palm: [6.6, 9.6], tree: [4.8, 4.6], mangrove: [4.4, 4] };
@@ -59,7 +60,7 @@ function glowDisc() {
 export class World {
   constructor(scene, seedText, opts) {
     this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText); this.opts = { ...opts };
-    this.coast = -1 - (this.seed % 2);
+    this.coast = -1; // mapa fixo: praia na coluna -1
     this.chunks = new Map(); this.queue = []; this.radius = 3; this.center = null; this.dirty = true; this.tick = 0;
     this.lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.lambert.onBeforeCompile = (s) => { noiseInject(s); wetInject(s); };
@@ -99,12 +100,14 @@ export class World {
   }
 
   terrainHeight(x, z) {
+    // sobe a partir da borda do mapa; a erosão dá os vales e as cristas
+    const B = City.BOUNDS, out = Math.max(x - (B.east + 1) * SIZE, B.north * SIZE - z, z - (B.south + 1) * SIZE, 0);
     const data = this.terrainData;
-    if (!data) return 0;
-    const w = data.width, h = data.height;
-    const gx = ((Math.floor(x * 0.7) % w) + w) % w;
-    const gy = ((Math.floor(z * 0.7) % h) + h) % h;
-    return (data.heightmap[gy * w + gx] - 0.5) * 2.4;
+    if (!data || out <= 0) return 0;
+    const n = data.width, gx = x / 6, gz = z / 6, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+    const h = (i, j) => data.heightmap[(((j % n) + n) % n) * n + (((i % n) + n) % n)];
+    const v = (h(ix, iz) * (1 - fx) + h(ix + 1, iz) * fx) * (1 - fz) + (h(ix, iz + 1) * (1 - fx) + h(ix + 1, iz + 1) * fx) * fz;
+    return Math.min(1, out / 90) * (6 + v * 34);
   }
 
   terrainMesh(cx, cz) {
@@ -195,7 +198,6 @@ export class World {
 
   setPbr(on) {
     this.wantPbr = on;
-    this.opts.pbr = on;
     this.applyMaterialPresets();
     if (on && !isReady()) return prepare(() => !this.dead && this.wantPbr && this.setPbr(true));
     const next = on ? (this.pbr ||= pbrMaterial()) : this.lambert;
@@ -215,24 +217,10 @@ export class World {
     for (const c of this.chunks.values()) for (const m of c.group.children) { m.frustumCulled = o.frustum; m.visible = true; }
   }
 
-  district(cx, cz) {
-    if (cx < this.coast) return 'mar';
-    if (cx === this.coast) return 'praia';
-    if (cx === this.coast + 1) return 'orla';
-    const urban = noise(this.seed, cx / 5, cz / 5, 1) * 0.75 + noise(this.seed, cx / 2.3, cz / 2.3, 2) * 0.25;
-    const kind = noise(this.seed, cx / 2.1, cz / 2.1, 3);
-    if (cx === 4 && (cz === 5 || cz === 6)) return 'porto';
-    if (urban > 0.54) return kind > 0.62 ? 'comercio' : kind < 0.3 ? 'parque' : 'centro';
-    if (urban > 0.38) return kind > 0.6 ? 'latino' : kind < 0.34 ? 'mansoes' : 'suburbio';
-    return kind > 0.58 ? 'industrial' : 'pantano';
-  }
+  district(cx, cz) { return City.district(cx, cz); }
 
   // lado 'w' = borda oeste (corre em z), 'n' = borda norte (corre em x)
-  hasRoad(cx, cz, side) {
-    if (cx <= this.coast) return false;
-    if (side === 'w') return cx === this.coast + 1 || cx % 4 === 0 || hash(this.seed, cx, cz, 7) % 100 < 45;
-    return cz % 4 === 0 || hash(this.seed, cx, cz, 8) % 100 < 45;
-  }
+  hasRoad(cx, cz, side) { return City.hasRoad(cx, cz, side); }
 
   build(cx, cz) {
     const b = new Builder(), r = rng(hash(this.seed, cx, cz, 99));
@@ -243,11 +231,12 @@ export class World {
       const p = [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]].map(([px, pz]) => at.p(px, y, pz));
       b.water.quad(p[0], p[1], p[2], p[3], '#3f7d84');
     };
+    this.taxi = kind === 'centro' || kind === 'brooklyn' ? 0.6 : 0.08;
     const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
     if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
     else {
-      const color = { praia: '#e8d3a2', orla: '#b4aea4', centro: '#8f8b86', suburbio: '#87a362', pantano: '#5a6b45', porto: '#8f8b86', latino: '#b4aea4', comercio: '#8f8b86', mansoes: '#83a466', industrial: '#8a8d91', parque: '#87a362' }[kind];
-      const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind) && !roadW && !roadN;
+      const color = City.GROUND[kind];
+      const natural = kind === 'fora';
       if (!natural || !this.terrainData) ground.box(SIZE / 2, -1, SIZE / 2, SIZE, 1, SIZE, color);
     }
     if (roadW) this.road(at.at(0, 0, 3), ground.at(0, 0, 3), r, kind, roadN);
@@ -255,9 +244,13 @@ export class World {
     if (roadW || roadN) ground.box(0, 0, 0, ROAD, 0.022, ROAD, '#4a4a53');
     if (roadW && roadN) {
       for (let i = -3; i <= 3; i++) { ground.box(i, 0.022, 5.4, 0.5, 0.012, 2.2, '#e6e1d8'); ground.box(5.4, 0.022, i, 2.2, 0.012, 0.5, '#e6e1d8'); }
-      if (kind === 'centro' || kind === 'orla') this.signal(at.at(5.6, -5.6));
+      const big = cx % 4 === 0 && cz % 4 === 0;
+      if (kind === 'shibuya') { City.scramble(ground); City.signal(at.at(5.6, -5.6), true); City.signal(at.at(-5.6, 5.6, 2), true); }
+      else if (kind === 'centro' || kind === 'orla' || kind === 'brooklyn' || (big && kind !== 'fora')) City.signal(at.at(5.6, -5.6), City.JAPAN.has(kind));
     }
-    this[kind]?.(at, r, ground, water);
+    if (kind === 'fora') City.fora(at, r, (x, z) => this.terrainHeight(x, z));
+    else if (City[kind] || kind === 'comercio') (City[kind] || City.galeria)(at, r, ground, water);
+    else this[kind]?.(at, r, ground, water);
 
     const group = new THREE.Group(), o = this.opts;
     const put = (buf, mat, opt = {}) => {
@@ -272,14 +265,14 @@ export class World {
     const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true })).filter(Boolean);
     put(b.glow, this.glow); put(g.glow, this.glow); put(b.sign, this.sign); put(g.paint, this.paint, { receive: true });
     const wet = put(b.water, this.water);
-    const natural = ['praia', 'suburbio', 'pantano', 'mansoes', 'parque'].includes(kind) && !roadW && !roadN;
+    const natural = kind === 'fora';
     if (natural && this.terrainData) group.add(this.terrainMesh(cx, cz));
     group.userData = { detail, lit, facades };
     return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
   }
 
   road(s, g, r, kind, corner) {
-    const mid = SIZE / 2, town = kind !== 'pantano';
+    const mid = SIZE / 2, town = !['pantano', 'campo', 'bosque', 'santuario', 'parque', 'fora'].includes(kind);
     g.box(mid, 0, 0, SIZE - ROAD, 0.02, ROAD, '#4a4a53');
     if (!corner) g.box(0, 0, 0, ROAD, 0.018, ROAD, '#4a4a53');
     for (const z of [-0.14, 0.14]) g.box(mid, 0.02, z, SIZE - 13, 0.008, 0.11, '#e8d27a');
@@ -290,7 +283,8 @@ export class World {
       for (let x = 8; x < SIZE - 6; x += 2.4) g.box(x, 0.141, z, 0.05, 0.004, WALK, '#98928a');
     }
     for (const x of [14, 34]) { s.item('lamp', x, -5.1); const [wx, wz] = s.map(x, -3.7); s.items.push({ type: 'light', x: wx, y: 0.04, z: wz, a: 0, s: 1 }); }
-    if (kind !== 'pantano') for (const x of [9, 21, 29, 40]) s.item('palm', x + r.range(-1, 1), 5.6, r.range(0.85, 1.25), null, r.int(0, 3));
+    if (['orla', 'praia', 'mansoes', 'latino'].includes(kind)) for (const x of [9, 21, 29, 40]) s.item('palm', x + r.range(-1, 1), 5.6, r.range(0.85, 1.25), null, r.int(0, 3));
+    City.street(s, g, r, kind, corner);
     if (r.chance(0.3)) s.item('hydrant', r.range(10, 38), -5.6);
     const chance = { centro: 0.45, orla: 0.45, suburbio: 0.22, pantano: 0.07, porto: 0.2, latino: 0.4, comercio: 0.3, mansoes: 0.15, industrial: 0.2, parque: 0.1 }[kind] || 0;
     for (let x = 11; x < SIZE - 9; x += 7)
@@ -299,15 +293,8 @@ export class World {
 
   car(s, r, x, z, dir) {
     const type = r.pick(['sedan', 'sedan', 'sport', 'truck']);
-    s.item(type, x, z, 1, r.pick(K.PAINT), dir);
+    s.item(type, x, z, 1, type === 'sedan' && r.chance(this.taxi || 0) ? '#ffc20e' : r.pick(K.PAINT), dir); // táxis amarelos no centro
     s.collide(x, 0, z, dir % 2 ? 4.4 : 2, 1.2, dir % 2 ? 2 : 4.4);
-  }
-
-  signal(b) {
-    b.cyl(0, 0, 0, 0.14, 0.12, 5.6, '#3b4048', 6, { solid: true });
-    b.line(0, 5.5, 0, -3.6, 5.5, 3.6, '#3b4048', 0.08);
-    b.box(-3.6, 4.5, 3.6, 0.36, 1, 0.3, '#2b2a33');
-    ['#ff3b30', '#5a4a1c', '#2fd6b0'].forEach((c, i) => b.box(-3.6, 5.2 - i * 0.3, 3.77, 0.2, 0.2, 0.04, c, { glow: i === 2 }));
   }
 
   porto(a, r, ground) {
@@ -440,7 +427,7 @@ export class World {
       this.center = key; this.queue = [];
       for (let i = cx - this.radius; i <= cx + this.radius; i++)
         for (let j = cz - this.radius; j <= cz + this.radius; j++)
-          if (!this.chunks.has(`${i},${j}`)) this.queue.push([i, j]);
+          if (i <= City.BOUNDS.east + 3 && j >= City.BOUNDS.north - 3 && j <= City.BOUNDS.south + 3 && !this.chunks.has(`${i},${j}`)) this.queue.push([i, j]);
       this.queue.sort((a, b) => (a[0] - cx) ** 2 + (a[1] - cz) ** 2 - (b[0] - cx) ** 2 - (b[1] - cz) ** 2);
       for (const [k, c] of this.chunks) {
         const [i, j] = k.split(',').map(Number);
@@ -496,7 +483,7 @@ export class World {
 
   // nível de detalhe e occlusion culling
   cull(camera) {
-    const x = camera.position.x, z = camera.position.z, { lod, occlusion, pbr } = this.opts, k = [1, 1.5, 1, 0.65][lod], reach = [0, 30, 75, 1e9][pbr];
+    const x = camera.position.x, z = camera.position.z, { lod, occlusion, pbr } = this.opts, k = [1, 1.5, 1, 0.65][lod], reach = [0, 24, 44, 80][pbr];
     for (const c of this.chunks.values()) {
       const { detail, lit } = c.group.userData;
       let near = true, mid = true;
