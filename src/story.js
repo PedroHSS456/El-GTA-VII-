@@ -1,4 +1,4 @@
-// A história: "Maré Alta". Quatro atos em Porto Palma.
+// A história: "Maré Alta". Quatro atos em Tóquio.
 export const NAMES = { L: 'Léo', N: 'Nina', C: 'Dona Célia', Z: 'Zé', B: 'Bianca', R: 'Rato', S: 'Dom Sal', A: 'Det. Amaral', T: 'Tito', K: 'Capanga', '': '' };
 // roupas: [camisa, calça, pele, cabelo]
 export const LOOKS = {
@@ -24,7 +24,7 @@ const cut = (at, mood, ...lines) => ['cut', at, lines.map((l) => [l.slice(0, l.i
 
 export const MISSIONS = [
   { act: 'ATO I — A VOLTA', name: 'Terra firme', at: 'casa', steps: [
-    cut('casa', 'calm', ':Porto Palma. Sete anos embarcado, e a cidade continua fingindo que não me conhece.', 'N:Léo? Você podia ter avisado que vinha.', 'L:Se eu avisasse, você ia mandar eu não vir.', 'N:Ia mesmo. Senta. Não, não senta, o aluguel do sofá tá atrasado também.', 'L:Quanto você deve, Nina?', 'N:Para o banco, pouco. Para o Dom Sal... o bastante para ele decorar o meu nome.', 'L:Então eu vou decorar o dele.'),
+    cut('casa', 'calm', ':Tóquio. Sete anos embarcado, e a cidade continua fingindo que não me conhece.', 'N:Léo? Você podia ter avisado que vinha.', 'L:Se eu avisasse, você ia mandar eu não vir.', 'N:Ia mesmo. Senta. Não, não senta, o aluguel do sofá tá atrasado também.', 'L:Quanto você deve, Nina?', 'N:Para o banco, pouco. Para o Dom Sal... o bastante para ele decorar o meu nome.', 'L:Então eu vou decorar o dele.'),
     ['go', 'diner', 'Vá até a lanchonete da Dona Célia'],
     cut('diner', 'calm', 'C:Olha o menino do cais! Magro. Você não comia nesse navio?', 'L:Comia. Não era a sua comida.', 'C:Resposta certa. Precisa de dinheiro? Aqui a gente começa entregando.'),
     ['act', 'diner', 'Pegar a sacola', 'Pegue o pedido no balcão'],

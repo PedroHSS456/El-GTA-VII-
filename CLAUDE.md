@@ -42,14 +42,16 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
   No navegador não dá para medir FPS do celular, nem ouvir o som: diga isso a ele, não invente.
 
 ## Visual
-Estilo **GTA 6**: Porto Palma, inspirada em Vice City (mar, orla art déco, neon, palmeiras, pântano,
+Estilo **GTA 6**, ambientado em **Tóquio** (pedido do Pedro em 30/12): mapa fixo e finito em `src/city.js`
+(bairros na grade `MAP`, cartões-postais em `MARKS`). Cinematográfico, menus limpos, texto de objetivo embaixo da tela.
+Texturas PBR em `pbr.js`: `opts.pbr` é o NÍVEL (0 a 3), nunca grave true/false nele (isso desligava tudo).
 pôr do sol rosa e laranja). Cinematográfico, menus limpos, texto de objetivo embaixo da tela.
 Modelos com detalhe (pessoas com rosto e articulações, folhas uma a uma, sacadas, telhas etc.).
 Botões na tela: de vidro, brancos, layout Xbox, ajustáveis (tamanho, posição, cor, transparência).
 Não usar a identidade antiga (Stray/Japão/lofi/seeds), que foi substituída.
 
 ## História e jogo
-"Maré Alta": Léo volta a Porto Palma depois de 7 anos embarcado; a irmã Nina deve ao Dom Sal.
+"Maré Alta": Léo volta a Tóquio depois de 7 anos embarcado; a irmã Nina deve ao Dom Sal.
 12 missões em 4 atos (A volta, Maré baixa, A tripulação, Maré alta), com cenas e 2 finais, tudo em `story.js`.
 Para continuar: manter o tom (humor seco, gente comum), falas curtas, estilo GTA com roubos,
 serviços e venda da "Brisa" (droga inventada). **Sem tortura.** Interações precisam fazer sentido.

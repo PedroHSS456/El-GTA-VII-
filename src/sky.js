@@ -83,6 +83,10 @@ export class Sky {
       m.scale.set(8 + ((i * 29) % 11), tall, 8);
       m.position.set(Math.sin(ang) * 370, -6, -Math.cos(ang) * 370); m.lookAt(0, -6, 0); this.mountains.add(m);
     }
+    // Monte Fuji, com neve no topo
+    const fuji = (r0, r1, h, y, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 40, 1, true), mat); m.position.set(Math.sin(5.75) * 372, y + h / 2, -Math.cos(5.75) * 372); this.mountains.add(m); };
+    this.snow = new THREE.MeshBasicMaterial({ fog: false });
+    fuji(150, 27, 74, -8, this.farMat); fuji(46, 12, 25, 57.5, this.snow);
     const stars = new Float32Array(900);
     for (let i = 0; i < 300; i++) {
       const a = Math.random() * 6.283, y = 0.15 + Math.random() * 0.85, q = Math.sqrt(1 - y * y);
@@ -156,6 +160,7 @@ export class Sky {
     world.beams.visible = lamps > 0.02;
     this.golden = Math.max(0, 1 - Math.min(Math.abs(hour - 6.8), Math.abs(hour - 17.4)) / 2);
     this.farMat.color.copy(this.low).lerp(this.top, 0.55).multiplyScalar(0.82);
+    this.snow.color.copy(this.farMat.color).lerp(this.tmp.setRGB(1, 1, 1), 0.6);
 
     const day = hour > 6 && hour < 18.5;
     const ang = (((day ? hour - 6 : hour - 18.5 + 24) % 24) / (day ? 12.5 : 11.5)) * Math.PI;

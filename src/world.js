@@ -231,7 +231,7 @@ export class World {
       const p = [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]].map(([px, pz]) => at.p(px, y, pz));
       b.water.quad(p[0], p[1], p[2], p[3], '#3f7d84');
     };
-    this.taxi = kind === 'centro' || kind === 'brooklyn' ? 0.6 : 0.08;
+    this.taxi = kind === 'centro' || kind === 'kabukicho' ? 0.6 : 0.08;
     const roadW = this.hasRoad(cx, cz, 'w'), roadN = this.hasRoad(cx, cz, 'n');
     if (kind === 'mar') water(SIZE / 2, SIZE / 2, SIZE, SIZE, -0.05);
     else {
@@ -246,9 +246,11 @@ export class World {
       for (let i = -3; i <= 3; i++) { ground.box(i, 0.022, 5.4, 0.5, 0.012, 2.2, '#e6e1d8'); ground.box(5.4, 0.022, i, 2.2, 0.012, 0.5, '#e6e1d8'); }
       const big = cx % 4 === 0 && cz % 4 === 0;
       if (kind === 'shibuya') { City.scramble(ground); City.signal(at.at(5.6, -5.6), true); City.signal(at.at(-5.6, 5.6, 2), true); }
-      else if (kind === 'centro' || kind === 'orla' || kind === 'brooklyn' || (big && kind !== 'fora')) City.signal(at.at(5.6, -5.6), City.JAPAN.has(kind));
+      else if (kind === 'centro' || kind === 'orla' || kind === 'kabukicho' || (big && kind !== 'fora')) City.signal(at.at(5.6, -5.6), City.JAPAN.has(kind));
     }
-    if (kind === 'fora') City.fora(at, r, (x, z) => this.terrainHeight(x, z));
+    const mark = City.landmark(cx, cz);
+    if (mark) mark(at, r, ground, water, cz);
+    else if (kind === 'fora') City.fora(at, r, (x, z) => this.terrainHeight(x, z));
     else if (City[kind] || kind === 'comercio') (City[kind] || City.galeria)(at, r, ground, water);
     else this[kind]?.(at, r, ground, water);
 
@@ -283,7 +285,7 @@ export class World {
       for (let x = 8; x < SIZE - 6; x += 2.4) g.box(x, 0.141, z, 0.05, 0.004, WALK, '#98928a');
     }
     for (const x of [14, 34]) { s.item('lamp', x, -5.1); const [wx, wz] = s.map(x, -3.7); s.items.push({ type: 'light', x: wx, y: 0.04, z: wz, a: 0, s: 1 }); }
-    if (['orla', 'praia', 'mansoes', 'latino'].includes(kind)) for (const x of [9, 21, 29, 40]) s.item('palm', x + r.range(-1, 1), 5.6, r.range(0.85, 1.25), null, r.int(0, 3));
+    if (['orla', 'praia', 'mansoes', 'latino'].includes(kind)) for (const x of [9, 21, 29, 40]) s.item(kind === 'orla' || kind === 'praia' ? 'palm' : 'tree', x + r.range(-1, 1), 5.6, r.range(0.85, 1.25), null, r.int(0, 3));
     City.street(s, g, r, kind, corner);
     if (r.chance(0.3)) s.item('hydrant', r.range(10, 38), -5.6);
     const chance = { centro: 0.45, orla: 0.45, suburbio: 0.22, pantano: 0.07, porto: 0.2, latino: 0.4, comercio: 0.3, mansoes: 0.15, industrial: 0.2, parque: 0.1 }[kind] || 0;

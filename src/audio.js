@@ -81,7 +81,7 @@ export class Audio {
     const where = this.district, open = where === 'praia' || where === 'mar' || where === 'pantano';
     this.rooms[0].gain.setTargetAtTime(open ? 0.08 : 0.3, c.currentTime, 1);
     this.rooms[1].gain.setTargetAtTime(where === 'centro' ? 0.34 : where === 'porto' || where === 'industrial' ? 0.26 : where === 'orla' ? 0.12 : 0.03, c.currentTime, 1);
-    const t = c.currentTime, d = this.district, coast = d === 'praia' || d === 'mar' || d === 'orla', town = d === 'shibuya' || d === 'brooklyn' || d === 'nihon' || d === 'centro' || d === 'orla' || d === 'suburbio';
+    const t = c.currentTime, d = this.district, coast = d === 'praia' || d === 'mar' || d === 'orla', town = d === 'shibuya' || d === 'kabukicho' || d === 'nihon' || d === 'centro' || d === 'orla' || d === 'suburbio';
     const swell = 0.5 + 0.5 * Math.sin((this.phase += 0.9) * 0.75);
     this.sea.gain.setTargetAtTime(coast ? (d === 'orla' ? 0.09 : 0.2) * (0.35 + swell) : 0, t, 0.7);
     this.city.gain.setTargetAtTime(d === 'centro' ? 0.34 : town ? 0.18 : 0.02, t, 1.5);

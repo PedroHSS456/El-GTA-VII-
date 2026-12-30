@@ -479,7 +479,7 @@ export class Game {
       if (this.timer != null && this.active) { if ((this.timer -= dt) <= 0) this.fail('o tempo acabou'); else text += `  ·  ${Math.ceil(this.timer)}s`; }
     } else if (this.job) { goal = this.job.to; text = `${this.job.kind === 'taxi' ? (this.job.leg ? 'Leve o passageiro ao destino' : 'Busque o passageiro') : this.job.kind === 'entrega' ? 'Faça a entrega' : 'Recolha o lixo'}  ·  ${Math.ceil(this.job.t)}s`; }
     else if (!this.save.done && !this.cut) { goal = this.places[this.mission.at]; text = `Vá até ${goal.name} para começar "${this.mission.name}"`; }
-    else text = 'Cidade livre: trabalhe, explore e aproveite Porto Palma';
+    else text = 'Cidade livre: trabalhe, explore e aproveite Tóquio';
     if (this.cut) return;
     if (this.robbing) text = `${this.robbing.text} — ${Math.round((this.robbing.t / this.robbing.secs) * 100)}%`;
     this.goal = goal;
