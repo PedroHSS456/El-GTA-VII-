@@ -4,12 +4,13 @@ import { PLACES, MISSIONS, ENDINGS, NAMES, LOOKS, CHATTER } from './story.js';
 import { person, randomLook } from './people.js';
 import { SIZE } from './world.js';
 import { rng } from './rng.js';
+import { ACOES, PASSOS } from './acao.js';
 
 const $ = (id) => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rand = (a, b) => a + Math.random() * (b - a);
 const CARS = ['sedan', 'sport', 'truck'];
-export const newSave = () => ({ money: 50, health: 100, mission: 0, stock: 0, done: false, hour: 17.7, pos: null });
+export const newSave = () => ({ story: 2, money: 50, health: 100, mission: 0, stock: 0, done: false, hour: 17.7, pos: null });
 
 export class Game {
   constructor(app, save) {
@@ -32,6 +33,7 @@ export class Game {
     const guitar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.1), new THREE.MeshLambertMaterial({ color: '#b5651d' }));
     guitar.position.set(0.05, 1.08, 0.22); guitar.rotation.z = 0.5; this.busker.add(guitar);
     this.sources = [{ x: X + 7.2, z: 46, style: 'guitar' }, { ...this.places.clube, style: 'club' }, { ...this.places.diner, style: 'bossa' }, { ...this.places.oficina, style: 'rock' }];
+    this.initStory(save);
     this.hud(true);
   }
 
@@ -88,6 +90,7 @@ export class Game {
     else if (type === 'endtimer') { this.timer = null; this.next(); }
     else if (type === 'earn') this.earnBase = 0;
     else if (type === 'sell') this.sold = 0;
+    else if (PASSOS.includes(type)) this.actionStart(s);
     else if (type === 'choice') this.app.ui.show('dialog', { title: 'O que você faz?', sub: 'a escolha muda o final', options: ENDINGS.map((e, i) => [e[0], () => this.ending(i)]) });
     if (type === 'choice') this.app.input.lock(false);
     this.app.save();
@@ -96,18 +99,20 @@ export class Game {
   ending(i) {
     const [, lines, money] = ENDINGS[i];
     this.app.resume();
-    this.playCut(this.places.porto, lines, 'epic', () => { this.pay(money); this.next(); });
+    this.playCut(this.places.alvo, lines, 'epic', () => { this.pay(money); this.next(); });
   }
 
   complete() {
+    this.actionClear();
     this.active = false; this.save.mission++; this.marker('goal', null); this.glory = 22;
     this.app.audio.sting();
-    if (this.save.mission >= MISSIONS.length) { this.save.done = true; this.app.toast('Maré Alta', 'história concluída — cidade livre'); } else this.app.toast('Missão concluída', MISSIONS[this.save.mission - 1].name);
+    if (this.save.mission >= MISSIONS.length) { this.save.done = true; this.app.toast('Dinheiro Sujo', 'história concluída — cidade livre'); } else this.app.toast('Missão concluída', MISSIONS[this.save.mission - 1].name);
     this.app.save();
   }
 
   fail(why) {
     if (!this.active) return;
+    this.actionClear();
     this.active = false; this.timer = null; this.marker('goal', null);
     this.app.toast('Missão falhou', why);
   }
@@ -121,7 +126,7 @@ export class Game {
     const cx = at.x + 0.4;
     for (const [i, who] of cast.entries()) {
       const m = this.spawnPerson(LOOKS[who]);
-      m.position.set(cx + (i > 1 ? 0.9 : 0), 0.14, at.z + (i === 0 ? -0.85 : i === 1 ? 0.85 : (i % 2 ? -1.7 : 1.7)));
+      m.position.set(cx + (i > 1 ? 0.9 : 0), 0.14, at.z + (i === 0 ? -0.85 : i === 1 ? 0.85 : (i % 2 ? -1 : 1) * (0.7 + Math.floor(i / 2) * 0.9)));
       m.rotation.y = i === 0 ? 0 : i === 1 ? Math.PI : -Math.PI / 2;
       this.actors.push({ who, m });
     }
@@ -384,6 +389,8 @@ export class Game {
 
   // o que dá para fazer aqui e agora
   findAction(me) {
+    const story = this.actionFind(me);
+    if (story) return story;
     const step = this.active ? this.mission.steps[this.step] : null;
     if (this.fishing) return this.fishing.bite > 0 ? ['Puxar!', () => { this.fishing = null; this.pay(Math.round(rand(15, 90))); }] : ['Recolher a linha', () => (this.fishing = null)];
     if (step?.[0] === 'act' && dist(this.places[step[1]], me) < 4 && !this.car) return [step[2], () => this.next()];
@@ -475,7 +482,7 @@ export class Game {
         goal = ['cli1', 'cli2', 'cli3', 'cli4', 'cli5'].map((k) => this.places[k]).sort((x, y) => dist(x, me) - dist(y, me))[this.sold % 2];
         if (!this.save.stock && this.sold < a) { goal = this.places.rato; text = 'Sem mercadoria: compre com o Rato'; }
         if (this.sold >= a) this.next();
-      }
+      } else if (PASSOS.includes(type)) ({ goal = null, text } = this.actionStep(step, me, dt));
       if (this.timer != null && this.active) { if ((this.timer -= dt) <= 0) this.fail('o tempo acabou'); else text += `  ·  ${Math.ceil(this.timer)}s`; }
     } else if (this.job) { goal = this.job.to; text = `${this.job.kind === 'taxi' ? (this.job.leg ? 'Leve o passageiro ao destino' : 'Busque o passageiro') : this.job.kind === 'entrega' ? 'Faça a entrega' : 'Recolha o lixo'}  ·  ${Math.ceil(this.job.t)}s`; }
     else if (!this.save.done && !this.cut) { goal = this.places[this.mission.at]; text = `Vá até ${goal.name} para começar "${this.mission.name}"`; }
@@ -586,3 +593,5 @@ export class Game {
     return true;
   }
 }
+
+Object.assign(Game.prototype, ACOES);

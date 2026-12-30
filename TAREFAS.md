@@ -13,8 +13,8 @@
 
 **Etapa 4 — só quando ele mandar.** Continuar a história que as outras IAs estão montando, com o que sobrar.
 
-## A fazer: história nova "Dinheiro Sujo" (Claude do chat parou em 30/12 18h30)
-Plano completo, falas e regras em `HISTORIA.md`. Nada no código ainda; `story.js` está liberado.
+## Em andamento (Claude do chat, 30/12 18h30): implementando "Dinheiro Sujo" (story.js, acao.js, game.js)
+Plano em `HISTORIA.md`. Mecânicas novas em `src/acao.js`.
 Interior do banco: outro Claude (pedido do Pedro). Terceira pessoa e botões já entraram (commits de 29/12 17h).
 
 ## Feito (ChatGPT, 30/12): Master Switch do otimizador e controle independente de frustum culling. A chave mestre restaura a configuração-base; os níveis existentes foram preservados.
