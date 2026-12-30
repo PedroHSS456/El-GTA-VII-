@@ -1,5 +1,7 @@
 # Tarefas
 
+## Em andamento (Claude, 30/12 01h): otimização forte, Tóquio mais detalhada, menos desgaste
+
 ## Feito (Claude, 30/12): Tóquio, mapa fixo, PBR consertado
 NÃO mexer em world.js, kit.js, signs.js, story.js nem no terreno/erosão até sair daqui.
 
