@@ -1,5 +1,18 @@
 # Tarefas
 
+## PLANO (pedido do Pedro, 30/12 14h30) — se o limite acabar, a outra IA continua daqui
+
+**Etapa 1 — em andamento (Claude).** Publicar o APK e ESPERAR o comando dele.
+1. Otimização que funcione de verdade: occlusion culling (o que está atrás do prédio que se olha some), medir custo por quadro mesmo com os efeitos desligados.
+2. "Travar FPS": quando ligado, o jogo roda exatamente naquele número (ritmo de quadros estável).
+3. Trabalho local não enviado que entra junto: interiores das lojas (`src/interiors.js`, `src/shopart.js`, malhas em `world.js`).
+
+**Etapa 2 — só quando ele mandar.** Interior das casas (algumas de porta aberta, dá para entrar) e interior do banco (vai ter missão de assalto). Publicar APK.
+
+**Etapa 3 — só quando ele mandar.** Normal map e roughness map visíveis; olhar fotos de Tóquio e colocar detalhes finos nos modelos, com imperfeições leves (cidade sem cara de velha).
+
+**Etapa 4 — só quando ele mandar.** Continuar a história que as outras IAs estão montando, com o que sobrar.
+
 ## Em andamento (Claude do chat, 30/12 13h30): história NOVA "Dinheiro Sujo" (mexendo em story.js e game.js)
 Pedro: a história atual "tá sem crimes e sem graça", quer estilo GTA (roubos, carros roubados, tráfico de Brisa).
 Pode reescrever tudo. Regras que continuam: Tóquio, falas curtas, humor seco, sem tortura.
