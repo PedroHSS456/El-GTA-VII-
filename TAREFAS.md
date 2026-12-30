@@ -1,5 +1,7 @@
 # Tarefas
 
+## Em andamento (ChatGPT, 30/12): Master Switch do otimizador e controle de frustum culling, preservando os perfis e sistemas existentes.
+
 ## Feito (Claude, 30/12): otimização forte, Tóquio mais detalhada, menos desgaste
 
 ## Feito (Claude, 30/12): Tóquio, mapa fixo, PBR consertado
