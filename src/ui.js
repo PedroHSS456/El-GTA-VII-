@@ -6,7 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SWATCHES = [null, '#ffb4a8', '#e8a35a', '#f2a7bd', '#8fd3c8', '#9db8ff', '#b7a0e8', '#1d1b22'];
 const pct = (v) => `${v}%`;
 export const DEFAULTS = () => ({
-  view: 3, res: 75, optimization: 'medium', temporal: false, frustum: true, occlusion: true, lod: 2, impostor: 2, bake: true, quant: true, aa: 1, shadows: 2, blur: 2, pbr: 2, reflect: 2, bloom: 2, rays: 2, grading: 2, fps: 60, showFps: false, fov: 75,
+  view: 3, res: 75, optimization: 'medium', optimizerEnabled: true, temporal: false, frustum: true, occlusion: true, lod: 2, impostor: 2, bake: true, quant: true, aa: 1, shadows: 2, blur: 2, pbr: 2, reflect: 2, bloom: 2, rays: 2, grading: 2, fps: 60, showFps: false, fov: 75,
   sens: 5, invertY: false, vibration: true, thirdPerson: false, layout: defaultLayout(), layoutVersion: LAYOUT_VERSION,
   time: 'ciclo', rain: 'auto',
   volumes: { master: 80, music: 70, rain: 70, steps: 70, ambient: 60, ui: 60 },
@@ -175,13 +175,23 @@ export class UI {
         help(this.choice('Serrilhado', [[0, 'Não'], [1, 'Leve'], [2, '2x'], [4, '4x']], ...set('aa')), 'suaviza as bordas (antialiasing)');
       }
     } else if (tabs[this.tab] === 'Desempenho') {
-      const item = this.choice('Otimização', [['off', 'Não'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']],
-        () => s.optimization || 'medium',
+      const master = this.choice('Otimizações', [[true, 'Ligadas'], [false, 'Desligadas']],
+        () => this.app.optimizer.isEnabled(),
+        (v) => { this.app.optimizer.setEnabled(v); queueMicrotask(() => this.render(false)); });
+      help(master, 'desliga ou restaura o sistema de otimização');
+      const item = this.choice('Nível de otimização', [['off', 'Máximo (sem otimização)'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']],
+        () => this.app.optimizer.getLevel(),
         (v) => { this.app.optimizer.apply(v); queueMicrotask(() => this.render(false)); });
-      help(item, 'ajusta resolução, distância, LOD, impostores, processamento e quantidade de partículas');
+      item.node.hidden = !this.app.optimizer.isEnabled();
+      help(item, 'ajusta resolução, distância, LOD, impostores e partículas');
+      const culling = this.choice('Frustum culling', [[true, 'Ligado'], [false, 'Desligado']],
+        () => !!s.frustum,
+        (v) => this.app.optimizer.setFrustumCulling(v));
+      culling.node.hidden = !this.app.optimizer.isEnabled();
+      help(culling, 'oculta objetos fora da visão da câmera; desligue para depuração');
       const note = el('div', 'row info'), label = el('span', 'label', 'Ajuste dinâmico');
-      label.append(el('small', '', 'Reduz a resolução interna gradualmente quando o jogo fica pesado e recupera quando há folga.'));
-      note.append(label, el('span', 'fixed', 'Automático')); this.list.append(note);
+      label.append(el('small', '', 'A resolução interna se ajusta gradualmente conforme o desempenho.'));
+      note.append(label, el('span', 'fixed', this.app.optimizer.isEnabled() && this.app.optimizer.getLevel() !== 'off' ? 'Automático' : 'Desligado')); this.list.append(note);
     } else if (tabs[this.tab] === 'Controles') {
       this.slider('Sensibilidade da câmera', 1, 10, 1, ...set('sens'));
       this.toggle('Inverter eixo Y', 'invertY');
