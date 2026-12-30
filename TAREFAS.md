@@ -7,6 +7,8 @@
 2. "Travar FPS": quando ligado, o jogo roda exatamente naquele número (ritmo de quadros estável).
 3. Trabalho local não enviado que entra junto: interiores das lojas (`src/interiors.js`, `src/shopart.js`, malhas em `world.js`).
 
+Feito (Claude do chat): itens 1 (peças escondidas + medidor no "Mostrar FPS") e 2 (resolução dinâmica respeita a trava). Falta testar no aparelho e o item 3.
+
 **Etapa 2 — só quando ele mandar.** Interior das casas (algumas de porta aberta, dá para entrar) e interior do banco (vai ter missão de assalto). Publicar APK.
 
 **Etapa 3 — só quando ele mandar.** Normal map e roughness map visíveis; olhar fotos de Tóquio e colocar detalhes finos nos modelos, com imperfeições leves (cidade sem cara de velha).

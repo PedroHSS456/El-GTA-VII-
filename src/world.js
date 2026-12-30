@@ -58,6 +58,31 @@ function glowDisc() {
   return new THREE.CanvasTexture(c);
 }
 
+// pontos de uma peça: topo e quatro lados; só some se prédios taparem todos
+const PROBES = [[0, 8, 0], [2.5, 0.3, 0], [-2.5, 0.3, 0], [0, 0.3, 2.5], [0, 0.3, -2.5]];
+function crosses(b, eye, x, y, z) {
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const from = i === 0 ? eye.x : i === 1 ? eye.y : eye.z, d = (i === 0 ? x : i === 1 ? y : z) - from || 1e-6;
+    const a = (b[i] - from) / d, c = (b[i + 3] - from) / d;
+    t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+function behind(walls, eye, it) {
+  for (const [dx, dy, dz] of PROBES) {
+    const x = it.x + dx, y = it.y + dy, z = it.z + dz;
+    let blocked = false;
+    for (const b of walls) {
+      if (it.x > b[0] - 1 && it.x < b[3] + 1 && it.z > b[2] - 1 && it.z < b[5] + 1) continue; // o próprio prédio
+      if (crosses(b, eye, x, y, z)) { blocked = true; break; }
+    }
+    if (!blocked) return false;
+  }
+  return true;
+}
+
 export class World {
   constructor(scene, seedText, opts) {
     this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText); this.opts = { ...opts };
@@ -448,6 +473,7 @@ export class World {
       if (this.chunks.has(k)) continue;
       const c = this.build(next[0], next[1]);
       this.chunks.set(k, c); this.scene.add(c.group); this.dirty = true;
+      for (const other of this.chunks.values()) for (const it of other.items) it.ex = undefined;
     } while (all);
   }
 
@@ -462,12 +488,22 @@ export class World {
     this.dirty = false; this.seen.copy(this.m);
     this.frustum.setFromProjectionMatrix(this.m);
     const { lod, impostor, frustum, bake } = this.opts, k = [1, 1.5, 1, 0.65][lod], swap = [1e9, 90, 62, 40][impostor], px = camera.position.x, pz = camera.position.z;
+    const eye = camera.position, walls = [];
+    if (this.opts.occlusion) for (const c of this.chunks.values()) for (const b of c.occluders)
+      if (Math.hypot((b[0] + b[3]) / 2 - px, (b[2] + b[5]) / 2 - pz) < 70) walls.push(b);
     const count = {}, mat = new THREE.Matrix4(), color = new THREE.Color(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
     for (const chunk of this.chunks.values()) for (const it of chunk.items) {
       if (it.type === 'light' && !bake) continue;
       const d = Math.hypot(it.x - px, it.z - pz);
       if (lod && d > (REACH[it.type] ?? Infinity) * k) continue;
       if (frustum && d > 30) { this.sphere.center.set(it.x, it.y + 3, it.z); this.sphere.radius = 6; if (!this.frustum.intersectsSphere(this.sphere)) continue; }
+      if (walls.length && d > 25) {
+        // só refaz a conta quando o olho anda mais de 1,5 m
+        if (it.ex === undefined || Math.abs(eye.x - it.ex) + Math.abs(eye.y - it.ey) + Math.abs(eye.z - it.ez) > 1.5) {
+          it.ex = eye.x; it.ey = eye.y; it.ez = eye.z; it.hid = behind(walls, eye, it);
+        }
+        if (it.hid) continue;
+      }
       let name = it.type;
       const far = d > swap && name in IMPOSTOR;
       if (far) name += '~';

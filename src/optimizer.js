@@ -102,9 +102,11 @@ export class Optimizer {
     this.elapsed += dt;
     if (this.elapsed < 2) return;
     this.elapsed = 0;
+    const cap = this.app.settings.fps, target = cap ? 1 / cap : this.target;
     let next = this.scale;
-    if (this.frameAverage > this.target * 1.12) next = Math.max(0.65, this.scale - 0.05);
-    else if (this.frameAverage < this.target * 0.82) next = Math.min(1, this.scale + 0.025);
+    if (cap && this.frameAverage <= target * 1.04) next = Math.min(1, this.scale + 0.025);
+    else if (this.frameAverage > target * 1.12) next = Math.max(0.65, this.scale - 0.05);
+    else if (this.frameAverage < target * 0.82) next = Math.min(1, this.scale + 0.025);
     if (Math.abs(next - this.scale) < 0.001) return;
     this.scale = next;
     this.app.resize();

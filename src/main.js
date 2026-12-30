@@ -207,6 +207,8 @@ class App {
     }
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
+    const t0 = performance.now();
+    this.renderer.info.autoReset = false; this.renderer.info.reset();
     this.optimizer?.update(dt);
     const { player: p, input, settings: s } = this;
     input.update(dt);
@@ -277,8 +279,9 @@ class App {
       if (this.booting === 1) $('boot').hidden = true;
       if (this.booting > 90) { this.booting = false; localStorage.removeItem(SAVE + 'boot'); }
     }
+    this.cpu = (this.cpu || 0) * 0.9 + (performance.now() - t0) * 0.1;
     this.frames++; this.fpsTime += dt;
-    if (this.fpsTime >= 0.5 && this.settings.showFps) $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps`;
+    if (this.fpsTime >= 0.5 && this.settings.showFps) $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps · ${this.cpu.toFixed(1)} ms · ${this.renderer.info.render.calls} desenhos · ${Math.round(this.renderer.info.render.triangles / 1000)} mil tri`;
     if (this.fpsTime >= 0.5) { this.frames = 0; this.fpsTime = 0; }
   }
 }
