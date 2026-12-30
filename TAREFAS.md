@@ -1,6 +1,6 @@
 # Tarefas
 
-## Em andamento (ChatGPT, 30/12): Master Switch do otimizador e controle de frustum culling, preservando os perfis e sistemas existentes.
+## Feito (ChatGPT, 30/12): Master Switch do otimizador e controle independente de frustum culling. A chave mestre restaura a configuração-base; os níveis existentes foram preservados.
 
 ## Feito (Claude, 30/12): otimização forte, Tóquio mais detalhada, menos desgaste
 
