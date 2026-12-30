@@ -27,7 +27,7 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
 ## Código
 `npm install && npm run build` gera `www/game.js` (não vai para o git). Three.js + WebView.
 - `main.js` laço, ajustes, save · `ui.js` menus · `input.js` toque/controle/teclado
-- `game.js` missões, carros, polícia, empregos, interações, HUD · `story.js` história · `player.js` movimento
+- `game.js` missões, carros, polícia, empregos, interações, HUD · `story.js` história · `acao.js` roubo de carro, perseguição, briga, senha · `player.js` movimento
 - `world.js` mapa em blocos de 48 m, pooling, LOD · `kit.js` carros e construções · `props.js` objetos detalhados
 - `people.js` pessoas · `builder.js` junta as formas · `sky.js`, `post.js`, `wet.js`, `pbr.js`, `noise.js`, `trim.js`, `signs.js`, `env.js`
 - `audio.js` sons e trilha, tudo sintetizado · `android/` casca do APK
@@ -51,7 +51,7 @@ Botões na tela: de vidro, brancos, layout Xbox, ajustáveis (tamanho, posição
 Não usar a identidade antiga (Stray/Japão/lofi/seeds), que foi substituída.
 
 ## História e jogo
-História nova "Dinheiro Sujo" (substitui "Maré Alta"): missões, falas e regras em `HISTORIA.md`; `story.js` ainda tem a antiga.
+"Dinheiro Sujo": 25 missões em 5 atos em `story.js`; plano e regras em `HISTORIA.md`.
 Manter o tom (humor seco, gente comum), falas curtas, estilo GTA, "Brisa" (droga inventada). **Sem tortura.** Tudo precisa fazer sentido.
 Música épica só em cenas e momentos grandes; fora disso, só sons do ambiente (rádios/músico na rua podem tocar),
 com reverberação por lugar e som estéreo.

@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   // todas as missões, forçando cada passo
   const log = await ev(async () => { const g = app.game, out = []; const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     g.endCut(); g.active = false; g.save.mission = 0;
-    for (let m = 0; m < 12; m++) { g.startMission(); let guard = 0;
+    for (let m = 0; !g.save.done && m < 40; m++) { g.startMission(); let guard = 0;
       while (g.active && guard++ < 40) { if (g.cut) { while (g.cut) { g.cut.wait = 1; g.advance(); } continue; } if (app.ui.open) { g.ending(0); continue; } g.next(); }
       out.push([m, g.save.mission, g.save.money]); g.clearPolice(); g.stars = 0; }
     g.save.mission = 1; g.save.done = false; return out; });

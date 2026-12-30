@@ -1,6 +1,7 @@
 # "Dinheiro Sujo" — plano completo (substitui "Maré Alta")
 
-Situação em 30/12 18h30: **só o plano existe. Nada no código**; `story.js` ainda tem a história antiga.
+**Implementada em 30/12** (`story.js` + `acao.js`). Falta o interior do banco e dos galpões: hoje os trechos
+`// BANCO` e `// GALPÃO` do `story.js` acontecem na porta.
 
 ## Regras do Pedro
 1. Longa, épica e divertida (se for curta ou chata o jogador para). Estilo GTA: roubos, carros roubados, tráfico de Brisa.
@@ -111,12 +112,8 @@ S foge de carro: perseguir (6 batidas). Cena ao lado: S: Você sabe quem eu sou?
 - **Sumir com a grana** (0): L: A cidade é de vocês. / A: E a minha metade? / N: No cofre. O vazio. / L: Célia, lanchonete nova. Zé, joelho novo. / R: E o Doutor? / L: Chapéu novo. / `:FIM — Ninguém deve mais nada.`
 - **Entregar todos** (+2000): L: Eles são seus. A página com o seu nome fica comigo. / A: Isso é chantagem. / L: Aprendi com um profissional. / S: Seu rato! / R: Rato sou eu. / `:FIM — Sal preso, Amaral na coleira.`
 
-## Notas para implementar (economiza leitura)
-- Passos que já existem em `game.js` (`next()` e "passo atual da missão"): cut, go, drive, act, car, escape, hold, earn, sell, stars, money, stock, timer, endtimer, choice.
-- Passos novos: `steal` (criar carro no lugar, pôr em `this.cars`, avança quando `this.car` for ele; recriar se sumir) ·
-  `chase` (carro que foge pela avenida, mão inglesa: `x = avenida + dir*2.3`; conta batidas) · `enter`/`leave` (interior) ·
-  `fight` (Y = soco) · `code` (pistas + janela) .
-- Interior: colisão entra por `world.near` (usado em `player.update` e nas duas câmeras); `playCut` e `camera()` usam altura fixa; pausar trânsito, polícia, pedestres e chuva lá dentro.
-- `newSave()`: acrescentar `story: 2`; save antigo volta à missão 0 (mantém o dinheiro).
-- Trocar "Maré Alta" no toast de `complete()` e no README. `tools/teste.js` fixa 12 missões: usar `while (!g.save.done)`.
-- Cena sempre depois de um passo que leva o jogador ao local (`playCut` teleporta).
+## Para fazer o interior (outro Claude)
+- Passos já prontos em `src/acao.js`: `steal`, `chase`, `fight` (Y = soco), `pista`, `code` (janela do painel).
+- Falta só `enter`/`leave` e levar os trechos `// BANCO` e `// GALPÃO` para dentro (reféns agachados, mãos para cima).
+- A colisão entra por `world.near` (`player.update` e as duas câmeras). `playCut`, `camera()`, capangas (y 0.14) usam
+  altura fixa. Pausar trânsito, polícia, pedestres e chuva lá dentro.

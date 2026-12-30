@@ -4,7 +4,7 @@
 export const PASSOS = ['steal', 'chase', 'fight', 'pista', 'code'];
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const ORDEM = ['primeiro', 'segundo', 'terceiro'];
-const CAPANGAS = [['#1d1c22', '#2b2a33', '#d5a07a', '#1d1c22'], ['#44484f', '#1d1c22', '#8d5a3f', '#2a1d18'], ['#5a6b45', '#2f3440', '#c99a78', '#6b4a3a']];
+const CAPANGAS = [['#1d1c22', '#2b2a33', '#d5a07a', '#1d1c23'], ['#44484f', '#1d1c22', '#8d5a3f', '#2a1d19'], ['#5a6b45', '#2f3440', '#c99a78', '#6b4a3a']];
 
 export const ACOES = {
   initStory(save) {
@@ -19,7 +19,7 @@ export const ACOES = {
 
   spawnTarget(at, type, color) {
     const av = this.lane(at);
-    this.target = this.spawnCar(type, color, av + (Math.sign(at.x - av) || 1) * 2.3, at.z + 3, 0);
+    this.target = this.spawnCar(type, color, av + (Math.sign(at.x - av) || 1) * 1.2, at.z + 8, 0);
     this.cars.push(this.target);
     return this.target;
   },
@@ -29,7 +29,7 @@ export const ACOES = {
     if (type === 'steal') this.spawnTarget(at, b, c);
     else if (type === 'chase') {
       this.clearRunner();
-      this.runner = Object.assign(this.spawnCar(b, c, this.lane(at) + 2.3, at.z + 12, 0), { dir: 1, hits: 0, cd: 0, go: false });
+      this.runner = Object.assign(this.spawnCar(b, c, this.lane(at), at.z + 12, 0), { dir: 1, hits: 0, cd: 0, go: false });
     } else if (type === 'fight') {
       this.clearThugs();
       for (let i = 0; i < b; i++) {
@@ -57,7 +57,7 @@ export const ACOES = {
       if (r.go) {
         r.z += r.dir * (d2(r, me) > 55 ? 6 : 16) * dt;
         if (r.z > 340) r.dir = -1; else if (r.z < -140) r.dir = 1;
-        r.x += (this.lane(r) + r.dir * 2.3 - r.x) * Math.min(1, dt * 3);
+        r.x += (this.lane(r) - r.x) * Math.min(1, dt * 3);
         r.h = r.dir > 0 ? 0 : Math.PI;
         r.m.position.set(r.x, 0, r.z); r.m.rotation.y = r.h;
       }
