@@ -3,7 +3,7 @@
 Antes de começar: `git pull --rebase`, leia o `CLAUDE.md` e marque aqui o que vai fazer (quem e quando).
 
 ## Em andamento
-Claude do chat (30/12 23h45): Etapa 2 (casas e banco) e depois Etapa 3. Mexendo em interiors.js, shopart.js, city.js, kit.js, pbr.js, world.js, story.js (só o banco).
+Claude do chat (30/12 23h45): Etapa 2 publicada; agora Etapa 3 (pbr.js, builder.js, modelos).
 
 ## Próximas etapas (só quando o Pedro mandar, nesta ordem)
 1. **Etapa 2:** interior das casas (algumas de porta aberta, dá para entrar) e do **banco** (missão de assalto).

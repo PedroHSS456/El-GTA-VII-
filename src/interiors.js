@@ -7,7 +7,7 @@ import { ART } from './shopart.js';
 
 const DARK = '#2b2a33', METAL = '#9aa3a8', WHITE = '#f4f4f2', SKIN = '#e3b08c', WOOD = '#8a5a3a', WOOD2 = '#b07d4f', PAPER = '#efe4cc';
 const GOODS = ['#c4332b', '#e5a92d', '#2f8f5b', '#2f6f9f', '#e86aa6', '#f4f1e8', '#f06a3a'];
-export const HOURS = { konbini: 'all', police: 'all', lobby: 'all', office: 'day', cafe: 'day', books: 'day', clothes: 'day', pharmacy: 'day', arcade: 'day', ramen: 'night', izakaya: 'night', bar: 'night', home: 'home' };
+export const HOURS = { konbini: 'all', police: 'all', lobby: 'all', office: 'day', cafe: 'day', books: 'day', clothes: 'day', pharmacy: 'day', arcade: 'day', homeopen: 'all', ramen: 'night', izakaya: 'night', bar: 'night', home: 'home' };
 export const isOpen = (sched, h) => sched === 'all' || (sched === 'day' ? h >= 8 && h < 20 : sched === 'night' ? h >= 17 || h < 5 : h >= 17 && h < 23);
 
 // wall: parede; low: lambril; floor: dois tons; deck: piso em tábuas ou ladrilho; frame: esquadria; light: cor da luz
@@ -42,10 +42,11 @@ function plant(b, x, z, s = 1) { tube(b, x, 0, z, 0.15 * s, 0.22 * s, 0.36 * s, 
 function pendant(b, x, y, z, H, shade) { tube(b, x, y, z, 0.006, 0.006, H - y, DARK, 4); tube(b, x, y - 0.14, z, 0.2, 0.05, 0.15, shade, 14); ball(b, x, y - 0.14, z, 0.07, '#fff3c4'); }
 function paperLamp(b, x, y, z, color = '#ff6a3a') { ball(b, x, y, z, 0.17, color, 1, 1.25, 1); for (const k of [-0.12, -0.04, 0.04, 0.12]) tube(b, x, y + k, z, 0.168 - Math.abs(k) * 0.35, 0.168 - Math.abs(k) * 0.35, 0.008, '#ffd98a', 12); for (const k of [-0.23, 0.2]) tube(b, x, y + k, z, 0.08, 0.08, 0.035, DARK, 10); }
 function person(b, x, z, shirt, o = {}) {
-  const pants = o.pants || '#3a3f55', y = o.y || 0, skin = o.skin || SKIN, hair = o.hair || DARK;
+  const pants = o.pants || '#3a3f55', y = o.down ? -0.5 : o.y || 0, skin = o.skin || SKIN, hair = o.hair || DARK;
   for (const s of [-0.1, 0.1]) { tube(b, x + s, y + 0.07, z, 0.065, 0.085, 0.76, pants, 9); ball(b, x + s, y + 0.06, z + 0.04, 0.085, '#1c1a20', 1, 0.7, 1.5); }
   tube(b, x, y + 0.8, z, 0.17, 0.2, 0.3, shirt, 12); tube(b, x, y + 1.1, z, 0.2, 0.24, 0.24, shirt, 12); ball(b, x, y + 1.34, z, 0.24, shirt, 1, 0.45, 0.75);
-  for (const s of [-1, 1]) { tube(b, x + s * 0.24, y + 1.36, z, 0.065, 0.05, 0.3, shirt, 8, s * -2.9); tube(b, x + s * 0.31, y + 1.07, z, 0.045, 0.035, 0.28, skin, 8, 0, 1.9); ball(b, x + s * 0.31, y + 0.98, z + 0.26, 0.045, skin); }
+  if (o.down) for (const s of [-1, 1]) { tube(b, x + s * 0.24, y + 1.3, z, 0.055, 0.045, 0.34, shirt, 8, s * -0.55); tube(b, x + s * 0.42, y + 1.58, z, 0.04, 0.035, 0.3, skin, 8); ball(b, x + s * 0.42, y + 1.9, z, 0.05, skin); }
+  else for (const s of [-1, 1]) { tube(b, x + s * 0.24, y + 1.36, z, 0.065, 0.05, 0.3, shirt, 8, s * -2.9); tube(b, x + s * 0.31, y + 1.07, z, 0.045, 0.035, 0.28, skin, 8, 0, 1.9); ball(b, x + s * 0.31, y + 0.98, z + 0.26, 0.045, skin); }
   tube(b, x, y + 1.38, z, 0.06, 0.055, 0.12, skin, 8); ball(b, x, y + 1.62, z, 0.145, skin, 0.95, 1.08, 0.95);
   ball(b, x, y + 1.69, z - 0.025, 0.155, hair, 1.02, 0.82, 1.02); ball(b, x, y + 1.6, z - 0.08, 0.11, hair);
   for (const s of [-0.05, 0.05]) { b.box(x + s, y + 1.615, z + 0.134, 0.028, 0.028, 0.012, DARK); b.box(x + s, y + 1.66, z + 0.132, 0.05, 0.01, 0.012, hair); ball(b, x + s * 3, y + 1.61, z, 0.028, skin); }
@@ -239,13 +240,29 @@ function facade(b, r, kind, w, H, z1, dx, st) {
   if (kind === 'ramen') noren('noren'); else if (kind === 'izakaya') noren('noren2');
 }
 
+function bake(b, inn, from, lamps, zc, hw, hd, st) {
+  const P = inn.solid.pos, N = inn.solid.nor, C = inn.solid.col, amb = st.amb || 0.58, c0 = b.p(0, 0, zc), ax = b.p(1, 0, zc);
+  const ux = ax[0] - c0[0], uz = ax[2] - c0[2];
+  for (let i = from; i < C.length; i += 3) {
+    let lit = 0;
+    for (const l of lamps) { const vx = l[0] - P[i], vy = l[1] - P[i + 1], vz = l[2] - P[i + 2], q = vx * vx + vy * vy + vz * vz, len = Math.sqrt(q) || 1; lit += (0.62 + 0.38 * Math.max(0, (vx * N[i] + vy * N[i + 1] + vz * N[i + 2]) / len)) / (1 + q * 0.34); }
+    const rx = P[i] - c0[0], rz = P[i + 2] - c0[2], lx = Math.abs(rx * ux + rz * uz), lz = Math.abs(rx * uz - rz * ux);
+    const edge = Math.max(0, Math.min(1, (hw - lx) / 0.55)) * 0.5 + Math.max(0, Math.min(1, (hd - lz) / 0.55)) * 0.5;
+    const k = Math.min(1.3, amb + lit * 0.62) * (0.7 + 0.3 * edge) * (0.78 + 0.22 * Math.min(1, P[i + 1] / 0.9)) * (N[i + 1] < -0.5 ? 0.9 : 1);
+    for (let j = 0; j < 3; j++) C[i + j] = Math.min(1, C[i + j] * k * st.light[j]);
+  }
+}
+
 // monta a sala com a frente em z = d/2; quem chama desenha os andares de cima
 export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = kind === 'home' }) {
-  const sched = HOURS[kind], z1 = d / 2, depth = Math.min(d, 5.4), zb = z1 - depth, zc = zb + depth / 2, st = S[kind];
+  const sched = HOURS[kind], home = kind === 'home' || kind === 'homeopen';
+  if (kind === 'homeopen') kind = 'home';
+  const z1 = d / 2, depth = Math.min(d, 5.4), zb = z1 - depth, zc = zb + depth / 2, st = S[kind];
   if (d > depth + 0.05) { const back = zb + d / 2, z = -d / 2 + back / 2; b.box(0, 0, z, w, H, back, color); b.collide(0, 0, z, w, H, back); }
   for (const s of [-1, 1]) { b.box(s * (w / 2 - 0.09), 0, zc, 0.18, H, depth, color); b.collide(s * (w / 2 - 0.09), 0, zc, 0.18, H, depth); }
   facade(b, r, kind, w, H, z1, dx, st);
   if (locked) { b.box(dx, 0, z1 - 0.07, 1.42, 2.45, 0.08, '#6e4b37'); for (const y of [0.25, 1.35]) b.box(dx, y, z1 - 0.02, 1.1, 0.85, 0.03, '#5a3e2e'); ball(b, dx + 0.52, 1.15, z1 + 0.02, 0.05, '#d8c27a'); b.collide(dx, 0, z1 - 0.07, 1.5, 2.45, 0.14); }
+  else if (sched === 'all' && home) b.box(dx - 0.66, 0, z1 - 0.55, 0.07, 2.4, 1.0, '#6e4b37'); // porta aberta
   else if (sched !== 'all') {
     b.collide(dx, 0, z1 - 0.07, 1.5, 2.45, 0.14);
     const box = b.colliders[b.colliders.length - 1], o = b.p(0, 0, 0), n = b.p(0, 0, 1); box[6] = sched; box[7] = [n[0] - o[0], n[2] - o[2]];
@@ -257,19 +274,10 @@ export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = k
   // luz assada: lâmpadas no teto, cantos e rodapés mais escuros
   const lamps = [];
   for (const x of w > 5 ? [-w / 4, w / 4] : [0]) for (const z of [zb + 1.4, zb + 3.8]) { if (z > z1) continue; lamps.push(b.p(x, H - 0.25, z)); inn.box(x, H - 0.075, z, 0.95, 0.03, 0.32, '#c8ccd0', { bottom: true }); inn.box(x, H - 0.09, z, 0.85, 0.02, 0.24, '#fffdf0', { bottom: true }); }
-  const P = inn.solid.pos, N = inn.solid.nor, C = inn.solid.col, amb = st.amb || 0.58, c0 = b.p(0, 0, zc), ax = b.p(1, 0, zc), hw = w / 2 - 0.2, hd = depth / 2;
-  const ux = ax[0] - c0[0], uz = ax[2] - c0[2];
-  for (let i = from; i < C.length; i += 3) {
-    let lit = 0;
-    for (const l of lamps) { const vx = l[0] - P[i], vy = l[1] - P[i + 1], vz = l[2] - P[i + 2], q = vx * vx + vy * vy + vz * vz, len = Math.sqrt(q) || 1; lit += (0.62 + 0.38 * Math.max(0, (vx * N[i] + vy * N[i + 1] + vz * N[i + 2]) / len)) / (1 + q * 0.34); }
-    const rx = P[i] - c0[0], rz = P[i + 2] - c0[2], lx = Math.abs(rx * ux + rz * uz), lz = Math.abs(rx * uz - rz * ux);
-    const edge = Math.max(0, Math.min(1, (hw - lx) / 0.55)) * 0.5 + Math.max(0, Math.min(1, (hd - lz) / 0.55)) * 0.5;
-    const k = Math.min(1.3, amb + lit * 0.62) * (0.7 + 0.3 * edge) * (0.78 + 0.22 * Math.min(1, P[i + 1] / 0.9)) * (N[i + 1] < -0.5 ? 0.9 : 1);
-    for (let j = 0; j < 3; j++) C[i + j] = Math.min(1, C[i + j] * k * st.light[j]);
-  }
+  bake(b, inn, from, lamps, zc, w / 2 - 0.2, depth / 2, st);
   const staff = layer(b, `${sched}.staff`), from2 = staff.solid.col.length;
   person(staff, px, pz, look.shirt, look);
-  if (kind !== 'home') {
+  if (!home) {
     staff.plate(dx, 2.54, z1 + 0.03, 0.8, 0.27, JP.open);
     if (kind !== 'police' && w > 5.5 && r.chance(0.7)) person(staff, Math.max(-w / 2 + 0.9, dx - 2), z1 - 1.3, r.pick(GOODS), { pants: r.pick(['#3a3f55', '#4a4038', '#2b2a33']), hair: r.pick([DARK, '#4a3020', '#7a5a3a']) });
   }
@@ -286,4 +294,65 @@ export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = k
     for (let x = -w / 2 + 0.22, k = 0; x < w / 2 - 0.22; x += 0.13, k++) if (!locked || Math.abs(x - dx) > 0.85) tube(shut, x, 0.3, z1 - 0.2, 0.085, 0.07, 2.08, cloth[k % 2], 6);
   }
   if (kind !== 'home') { shut.box(dx, 1.72, z1 + 0.06, 0.012, 0.22, 0.012, DARK); shut.plate(dx, 1.32, z1 + 0.09, 1.0, 0.4, JP.closed); }
+}
+
+// Banco Brandt: salão com caixas, mesa do gerente, armário do segurança e o cofre redondo.
+// Frente em z = +9; o jogador anda por dentro (as pistas da missão ficam em x = -6, -3 e 6, z = 2.6).
+export function bankHall(b) {
+  const W = 20, D = 18, H = 4.6, z0 = -D / 2, z1 = D / 2, STONE = '#d9d0c0', DEEP = '#8a8170', BRASS = '#d8b45a';
+  const st = { wall: '#e8dfcc', low: '#4c3a30', floor: ['#d8d2c4', '#8d877c'], light: [1.1, 1.02, 0.9], amb: 0.6 };
+  const solid = (x, z, w, d, h = 1.1) => b.collide(x, 0, z, w, h, d);
+  // casca: paredes, andar de cima e fachada de pedra
+  for (const s of [-1, 1]) { b.box(s * (W / 2 - 0.06), 0, 0, 0.12, H, D, STONE); b.collide(s * (W / 2 - 0.06), 0, 0, 0.12, H, D); }
+  b.box(0, 0, z0 + 0.05, W, H, 0.1, STONE); b.collide(0, 0, z0 + 0.05, W, H, 0.1);
+  b.box(0, H, 0, W, 8.4, D, STONE, { bottom: true }); b.collide(0, H, 0, W, 8.4, D);
+  b.box(0, H - 0.1, z1 + 0.15, W + 0.6, 0.5, 0.5, DEEP, { bottom: true }); b.box(0, 13, 0, W + 0.8, 0.45, D + 0.8, DEEP, { bottom: true }); b.box(0, 13.45, 0, W - 2, 0.9, D - 2, STONE);
+  for (let x = -8; x <= 8; x += 3.2) for (const y of [6.1, 9.4]) { b.box(x, y, z1 + 0.03, 1.5, 2.2, 0.04, '#45627a'); b.box(x, y - 0.14, z1 + 0.1, 1.8, 0.14, 0.2, DEEP); b.box(x, y + 2.2, z1 + 0.1, 1.8, 0.18, 0.2, DEEP); b.fine().box(x, y, z1 + 0.07, 0.06, 2.2, 0.04, STONE); }
+  for (const x of [-9.7, -6.4, -3.2, 3.2, 6.4, 9.7]) { b.cyl(x, 0, z1 + 0.25, 0.3, 0.26, H - 0.3, STONE, 14); b.box(x, 0, z1 + 0.25, 0.75, 0.3, 0.6, DEEP); b.box(x, H - 0.4, z1 + 0.25, 0.75, 0.3, 0.6, DEEP); }
+  for (const s of [-1, 1]) {
+    for (const x of [-9.4, -6.4, -3.2, -1.3]) b.box(s * -x, 0.3, z1 - 0.05, 0.09, H - 0.5, 0.1, BRASS);
+    b.box(s * 5.6, 0, z1 - 0.08, 8.6, 0.3, 0.2, DEEP); b.collide(s * 5.6, 0, z1 - 0.08, 8.6, 3, 0.16);
+    b.box(s * 5.6, 3.3, z1 - 0.06, 8.6, 0.08, 0.1, BRASS);
+    layer(b, 'all.glass').plate(s * 5.6, 0.35, z1 - 0.05, 8.5, 3.9, ART.glass);
+  }
+  layer(b, 'all.deco').plate(0, H + 0.45, z1 + 0.06, 8, 1, ART.bank);
+  const inn = layer(b, 'all.room'), art = layer(b, 'all.art'), from = inn.solid.col.length;
+  shell(inn, st, W, H, z0 + 0.1, z1, null);
+  const n = inn;
+  // caixas: balcão de mármore com vidro e separadores
+  const TILLS = [-6.4, -3.5, 3.5, 6.4]; // o vão do meio deixa ver o cofre
+  for (const x of TILLS) {
+    n.box(x, 0, -3.4, 2.8, 1.05, 0.55, '#6e4b37'); n.box(x, 0.12, -3.11, 2.7, 0.8, 0.03, '#8a5a3a'); n.box(x, 1.05, -3.35, 2.9, 0.07, 0.75, '#c9c4ba');
+    n.box(x - 1.4, 1.12, -3.4, 0.07, 1.25, 0.5, BRASS); n.box(x, 2.3, -3.4, 2.8, 0.06, 0.06, BRASS); for (const s of [-0.95, 0.95]) n.box(x + s, 1.45, -3.4, 1.05, 0.85, 0.02, '#a9c4cc');
+    n.box(x + 0.6, 1.12, -3.55, 0.45, 0.32, 0.05, DARK); n.box(x - 0.5, 1.12, -3.25, 0.3, 0.02, 0.22, PAPER); art.plate(x, 2.45, -3.38, 0.9, 0.3, ART.rates);
+  }
+  for (const s of [-4.95, 4.95]) solid(s, -3.4, 5.8, 0.7, 2.3);
+  // cofre
+  const door = (r0, h, z, color, seg = 32) => { const g = new THREE.CylinderGeometry(r0, r0, h, seg); g.rotateX(Math.PI / 2); g.translate(0, 1.9, z); n.shape(g, color); };
+  door(1.85, 0.12, z0 + 0.24, '#6c747a'); door(1.55, 0.2, z0 + 0.36, '#b4bcc2'); door(1.2, 0.08, z0 + 0.48, '#9aa3a8'); door(0.22, 0.25, z0 + 0.55, BRASS, 16);
+  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; tube(n, 0, 1.9, z0 + 0.64, 0.03, 0.03, 0.62, BRASS, 8, a); ball(n, -Math.sin(a) * 0.62, 1.9 + Math.cos(a) * 0.62, z0 + 0.64, 0.07, BRASS); }
+  for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; ball(n, Math.cos(a) * 1.38, 1.9 + Math.sin(a) * 1.38, z0 + 0.48, 0.07, '#dfe4e8'); }
+  n.box(2.3, 1.2, z0 + 0.26, 0.45, 0.65, 0.08, DARK); for (let i = 0; i < 9; i++) n.box(2.18 + (i % 3) * 0.12, 1.3 + ((i / 3) | 0) * 0.12, z0 + 0.31, 0.08, 0.08, 0.02, '#9fe8c0');
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) { const x = s * (3.4 + i * 0.55); n.box(x, 0.45 + j * 0.42, z0 + 0.26, 0.5, 0.37, 0.1, '#9aa3a8'); n.box(x, 0.6 + j * 0.42, z0 + 0.33, 0.1, 0.05, 0.02, BRASS); }
+  // mesa do gerente, armário do segurança e balcão lateral
+  n.box(-6, 0.72, 1.4, 1.9, 0.08, 0.9, '#5a3e2e'); for (const s of [-0.75, 0.75]) n.box(-6 + s, 0, 1.4, 0.35, 0.72, 0.8, '#4c3a30'); n.box(-6.35, 0.8, 1.3, 0.6, 0.4, 0.05, DARK); art.plate(-6.35, 0.83, 1.33, 0.54, 0.33, ART.tv); n.box(-5.6, 0.81, 1.45, 0.42, 0.015, 0.3, PAPER); tube(n, -5.25, 0.8, 1.2, 0.09, 0.02, 0.3, BRASS, 10); chair(n, -6, 0.5, -1, '#2b2a33'); solid(-6, 1.4, 1.9, 0.9, 0.85);
+  n.box(-3, 0, 1.4, 0.9, 1.9, 0.5, '#7d8a80'); for (const s of [-0.22, 0.22]) { n.box(-3 + s, 0.08, 1.66, 0.4, 1.74, 0.02, '#8f9c92'); n.box(-3 + s * 0.3, 1, 1.69, 0.04, 0.16, 0.03, DARK); } solid(-3, 1.4, 0.9, 0.5, 1.9);
+  n.box(6, 0, 1.4, 1.8, 1.05, 0.6, '#6e4b37'); n.box(6, 1.05, 1.42, 1.9, 0.07, 0.75, '#c9c4ba'); n.box(6.3, 1.12, 1.35, 0.4, 0.28, 0.05, DARK); n.box(5.6, 1.12, 1.5, 0.34, 0.1, 0.26, DARK); solid(6, 1.4, 1.8, 0.65);
+  // fila com postes e corda, pilares, caixas eletrônicos, sofá, plantas, relógio
+  for (const x of [-1.6, 1.6]) for (const z of [2.2, 3.8, 5.4]) { tube(n, x, 0, z, 0.2, 0.18, 0.05, BRASS, 14); tube(n, x, 0.05, z, 0.035, 0.035, 0.92, BRASS, 10); ball(n, x, 1, z, 0.065, BRASS); if (z < 5) n.box(x, 0.86, z + 0.8, 0.05, 0.06, 1.5, '#a5322c'); }
+  for (const x of [-7.4, 7.4]) for (const z of [-0.8, 5.4]) { tube(n, x, 0, z, 0.42, 0.42, 0.3, DEEP, 16); tube(n, x, 0.3, z, 0.3, 0.27, H - 0.6, STONE, 16); tube(n, x, H - 0.3, z, 0.42, 0.42, 0.26, DEEP, 16); b.collide(x, 0, z, 0.7, H, 0.7); }
+  for (const z of [1.2, 2.7, 4.2]) { n.box(W / 2 - 0.55, 0, z, 0.6, 1.7, 1.1, '#2f4f6f'); n.box(W / 2 - 0.87, 1.05, z, 0.03, 0.4, 0.55, '#9fe8c0'); n.box(W / 2 - 0.88, 0.85, z, 0.08, 0.1, 0.5, METAL); solid(W / 2 - 0.55, z, 0.6, 1.1, 1.7); }
+  n.box(-8.9, 0.12, 6.4, 0.9, 0.32, 3, '#3d5a48'); n.box(-9.25, 0.44, 6.4, 0.22, 0.55, 3, '#3d5a48'); for (const z of [4.85, 7.95]) n.box(-8.9, 0.12, z, 0.9, 0.55, 0.16, '#2f4738'); solid(-8.95, 6.4, 0.9, 3, 0.9);
+  for (const [x, z] of [[-9, -2], [9, -2], [-8.9, 8.3], [8.9, 8.3], [3.1, 8.3], [-3.1, 8.3]]) plant(n, x, z, 1.4);
+  art.plate(0, 3.55, z0 + 0.22, 0.75, 0.75, ART.clock);
+  for (const s of [-1, 1]) { const side = art.at(s * (W / 2 - 0.22), 3, s < 0 ? 1 : 3); side.plate(0, 1.4, 0, 1.3, 1.95, ART[s < 0 ? 'fuji' : 'sakura']); }
+  const lamps = [];
+  for (const x of [-6, 0, 6]) for (const z of [-5.5, 0, 5.5]) { lamps.push(b.p(x, H - 0.3, z)); inn.box(x, H - 0.09, z, 1.3, 0.05, 1.3, BRASS, { bottom: true }); inn.box(x, H - 0.12, z, 1.05, 0.03, 1.05, '#fffdf0', { bottom: true }); }
+  bake(b, inn, from, lamps, 0, W / 2 - 0.2, D / 2, st);
+  // gente: atendentes e segurança sempre; clientes de pé ou, no assalto, agachados de mãos para cima
+  const lit = (l, make) => { const from = l.solid.col.length; make(l); for (let i = from; i < l.solid.col.length; i += 3) for (let j = 0; j < 3; j++) l.solid.col[i + j] *= 0.95 * st.light[j] > 1 ? 1 : 0.95 * st.light[j]; };
+  lit(layer(b, 'all.staff'), (l) => { for (const x of TILLS) person(l, x, -4.3, '#23355c'); person(l, 8.2, 7.3, '#2b2a33', { cap: '#2b2a33' }); });
+  const clients = [[0, 3, '#c4332b'], [0.3, 4.6, '#3f6b55'], [-0.2, 6.2, '#e5a92d'], [-7.9, 4.6, '#6b4fa3'], [5, 5.6, '#efe4cc']];
+  lit(layer(b, 'all.calm'), (l) => { for (const [x, z, c] of clients) person(l, x, z, c); });
+  lit(layer(b, 'all.scared'), (l) => { for (const [x, z, c] of clients) person(l, x < -2 ? x : x + (x > 2 ? 0 : 3.4), z, c, { down: true }); });
 }

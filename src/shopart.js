@@ -5,12 +5,12 @@ const R = {
   menu: [0, 0, 512, 256], chalk: [512, 0, 384, 256], clock: [896, 0, 128, 128], glass: [896, 128, 128, 128],
   fuji: [0, 256, 256, 384], sakura: [256, 256, 256, 384], ramen: [512, 256, 256, 384], scroll: [768, 256, 128, 384], map: [896, 256, 128, 192],
   noren: [0, 640, 512, 160], noren2: [512, 640, 512, 160], fridge: [0, 800, 512, 384], snacks: [512, 800, 512, 192], books: [512, 992, 512, 192],
-  bottles: [0, 1184, 512, 160], mags: [512, 1184, 512, 160], game: [0, 1344, 256, 192], game2: [256, 1344, 256, 192], tv: [512, 1344, 256, 144], meds: [768, 1344, 256, 192],
+  bank: [0, 1536, 512, 64], rates: [512, 1536, 256, 85], bottles: [0, 1184, 512, 160], mags: [512, 1184, 512, 160], game: [0, 1344, 256, 192], game2: [256, 1344, 256, 192], tv: [512, 1344, 256, 144], meds: [768, 1344, 256, 192],
 };
-export const ART = Object.fromEntries(Object.entries(R).map(([k, [x, y, w, h]]) => [k, [x / 1024, 1 - (y + h) / 1536, (x + w) / 1024, 1 - y / 1536]]));
+export const ART = Object.fromEntries(Object.entries(R).map(([k, [x, y, w, h]]) => [k, [x / 1024, 1 - (y + h) / 1664, (x + w) / 1024, 1 - y / 1664]]));
 
 export function shopArt() {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1536;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1664;
   const g = cv.getContext('2d');
   let seed = 7; const rnd = (n) => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000 * n;
   const pick = (l) => l[rnd(l.length) | 0];
@@ -78,6 +78,8 @@ export function shopArt() {
   for (const [name, sky, t] of [['game', '#101040', 'FIGHT!'], ['game2', '#062a2a', 'レース']]) at(name, (w, h) => { box(0, 0, w, h, sky); for (let i = 0; i < 60; i++) box(rnd(w), rnd(h), 3, 3, '#fff'); for (let x = 0; x < w; x += 24) box(x, 150 - rnd(50), 22, 60, pick(['#ff4fa3', '#3fe0ff', '#62ffb0'])); box(60, 90, 24, 60, '#ffb24a'); disc(72, 80, 14, '#f2c9a8'); box(170, 90, 24, 60, '#b98bff'); disc(182, 80, 14, '#f2c9a8'); box(16, 12, 90, 10, '#62ffb0'); box(150, 12, 90, 10, '#ff6b6b'); text(t, w / 2, 46, 34, '#fff06a'); });
   at('tv', (w, h) => { box(0, 0, w, h, '#3f7fae'); box(0, 100, w, 44, '#f4f1e8'); box(0, 100, 72, 44, '#c4332b'); text('NEWS', 36, 122, 20, '#fff'); text('今日の天気', 160, 122, 20, '#222'); disc(64, 56, 26, '#f2c9a8'); box(34, 78, 60, 22, '#2b2a33'); disc(180, 46, 22, '#ffd24a'); text('24°', 214, 76, 28, '#fff'); });
   at('meds', (w, h) => { box(0, 0, w, h, '#f4f6f4'); for (let row = 0; row < 4; row++) { for (let x = 4; x < w - 20; x += 24) { const c = pick(['#2f8f5b', '#2f6f9f', '#f06a3a', '#e86aa6', '#8fc7a0']), y = row * 48 + 6; box(x, y + 6, 20, 32, '#fff'); box(x, y + 6, 20, 10, c); box(x + 8, y + 22, 4, 12, c); box(x + 4, y + 26, 12, 4, c); } box(0, row * 48 + 44, w, 4, '#9aa3a8'); } });
+  at('bank', (w, h) => { box(0, 0, w, h, '#1d2a44'); box(4, 4, w - 8, h - 8, '#d8b45a'); box(7, 7, w - 14, h - 14, '#1d2a44'); text('BANCO BRANDT  銀行', w / 2, h / 2 + 2, 38, '#f4e3b0', w - 24); });
+  at('rates', (w, h) => { box(0, 0, w, h, '#101418'); [['USD', '156.2'], ['EUR', '169.8'], ['BRL', '28.4']].forEach(([c, v], i) => { text(c, 60, 16 + i * 26, 22, '#ffd98a'); text(v, 180, 16 + i * 26, 22, '#62ffb0'); }); });
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;

@@ -70,6 +70,8 @@ export class Game {
 
   // ---------- missões ----------
   get mission() { return MISSIONS[this.save.mission]; }
+  // durante o assalto os clientes do banco ficam agachados
+  get heist() { return !!(this.active && this.mission?.steps.some((s) => s[0] === 'fight' && s[1] === 'bancoin')); }
 
   startMission() {
     const m = this.mission;
@@ -330,7 +332,7 @@ export class Game {
   // ---------- trabalhos e lugares ----------
   startJob(kind) {
     const around = (min, max) => {
-      const list = Object.values(this.places).filter((p) => { const d = dist(p, this.app.player); return d > min && d < max && p.key !== 'pier'; });
+      const list = Object.values(this.places).filter((p) => { const d = dist(p, this.app.player); return d > min && d < max && p.key !== 'pier' && p.key !== 'bancoin'; });
       return list[(Math.random() * list.length) | 0] || this.places.casa;
     };
     const spot = () => { const p = around(60, 260); return { x: p.x, z: p.z + rand(-12, 12) }; };
@@ -395,7 +397,7 @@ export class Game {
     if (this.fishing) return this.fishing.bite > 0 ? ['Puxar!', () => { this.fishing = null; this.pay(Math.round(rand(15, 90))); }] : ['Recolher a linha', () => (this.fishing = null)];
     if (step?.[0] === 'act' && dist(this.places[step[1]], me) < 4 && !this.car) return [step[2], () => this.next()];
     if (!this.active && !this.save.done) { const at = this.places[this.mission.at]; if (dist(at, me) < 4 && !this.car) return [`Começar: ${this.mission.name}`, () => this.startMission()]; }
-    const place = Object.values(this.places).find((p) => dist(p, me) < (this.car ? 6 : 3.2));
+    const place = Object.values(this.places).find((p) => p.key !== 'bancoin' && dist(p, me) < (this.car ? 6 : 3.2));
     if (this.car) {
       if (place?.key === 'taxi' && !this.job) return ['Trabalhar de táxi', () => this.visit(place)];
       return Math.abs(this.car.v) < 4 ? ['Sair do carro', () => this.leaveCar()] : null;
@@ -495,7 +497,7 @@ export class Game {
     const mood = this.stars >= 3 || (this.active && this.stars >= 2) || this.glory ? 'epic' : this.stars || this.robbing || step?.[0] === 'hold' && this.hold ? 'tense' : null;
     if (mood !== app.audio.score) app.audio.setScore(mood);
     this.marker('goal', goal && dist(goal, me) > 6 ? { x: goal.x, z: goal.z } : null, '#ffd24a', true);
-    for (const q of Object.values(this.places)) this.marker(q.key, dist(q, me) < 70 && dist(q, me) > 4.5 ? q : null, q.color, false);
+    for (const q of Object.values(this.places)) if (q.key !== 'bancoin') this.marker(q.key, dist(q, me) < 70 && dist(q, me) > 4.5 ? q : null, q.color, false);
 
     this.act = this.findAction(me);
     if (input.interactPressed) this.act?.[1]();

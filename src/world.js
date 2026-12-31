@@ -530,7 +530,7 @@ export class World {
       for (const room of rooms) {
         const open = isOpen(room.sched, this.hour ?? 12), part = room.part;
         const reach = part === 'staff' ? 26 : part === 'room' || part === 'art' ? 34 : part === 'glass' || part === 'deco' ? 45 : 70;
-        const show = far < reach * k && (part === 'staff' ? open : part === 'shut' || part === 'shutart' ? !open : true);
+        const show = part === 'calm' || part === 'scared' ? far < 26 * k && (part === 'scared') === !!this.heist : far < reach * k && (part === 'staff' ? open : part === 'shut' || part === 'shutart' ? !open : true);
         for (const m of room.meshes) m.visible = show;
         if (part === 'room' && room.solid) room.solid.material = open ? this.indoor : this.lambert;
         if (part === 'art' && room.sign) room.sign.material = open ? this.art : this.artDim;
@@ -559,7 +559,7 @@ export class World {
     if (on) {
       const STEP = Math.PI / 180;
       for (const c of this.chunks.values()) for (const b of c.occluders) {
-        if (b[1] > 4.5 || b[4] - eye.y < 2) continue; // só o que sai do chão e passa da cabeça
+        if (b[1] > 5 || b[4] - eye.y < 2) continue; // só o que sai do chão e passa da cabeça
         if (eye.x > b[0] - 0.3 && eye.x < b[3] + 0.3 && eye.z > b[2] - 0.3 && eye.z < b[5] + 0.3) continue;
         const mid = Math.atan2((b[2] + b[5]) / 2 - eye.z, (b[0] + b[3]) / 2 - eye.x);
         if (Math.hypot((b[0] + b[3]) / 2 - eye.x, (b[2] + b[5]) / 2 - eye.z) > 90) continue;

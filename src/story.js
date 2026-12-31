@@ -13,7 +13,7 @@ export const LOOKS = {
 export const PLACES = {
   casa: [0, 5.4, 72, 'Apê da Nina', '#62ffb0'], diner: [0, 5.4, -24, 'Lanchonete da Célia', '#ffb24a'], taxi: [0, 5.4, 24, 'Ponto de táxi', '#fff06a'],
   clube: [0, 5.4, 168, 'Clube Maré', '#ff4fa3'], pier: [0, -16, 120, 'Praia de pesca', '#3fe0ff'], oficina: [1, 5.4, 72, 'Oficina do Zé', '#3fe0ff'],
-  penhor: [1, 5.4, -72, 'Penhores do Tito', '#b98bff'], banco: [1, 5.4, 216, 'Banco Brandt', '#f4f1e8'], delegacia: [1, -5.4, 120, 'Delegacia', '#4f8dff'],
+  penhor: [1, 5.4, -72, 'Penhores do Tito', '#b98bff'], banco: [1, 5.4, 216, 'Banco Brandt', '#f4f1e8'], bancoin: [1, 14.4, 216, 'Banco Brandt', '#f4f1e8'], delegacia: [1, -5.4, 120, 'Delegacia', '#4f8dff'],
   hospital: [1, -5.4, -24, 'Hospital', '#ff6b6b'], coleta: [1, 5.4, 24, 'Coleta municipal', '#9be36a'], porto: [1, 5.4, 264, 'Porto Brandt', '#ffb24a'],
   rato: [2, 5.4, 312, 'Barraco do Rato', '#9be36a'], torre: [2, 5.4, -120, 'Brandt Marítima', '#f4f1e8'],
   mercado1: [0, 5.4, 120, 'Mercado 24/7', '#ff8ad8'], mercado2: [1, 5.4, 168, 'Mercado Palma', '#ff8ad8'], mercado3: [2, 5.4, 72, 'Mercado do Sul', '#ff8ad8'],
@@ -24,7 +24,7 @@ export const PLACES = {
 
 const cut = (at, mood, ...lines) => ['cut', at, lines.map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1)]), mood];
 
-// trechos marcados // BANCO e // GALPÃO acontecem na porta até o interior existir
+// 'bancoin' é dentro do banco; os trechos // GALPÃO ainda acontecem na porta
 export const MISSIONS = [
   { act: 'ATO I — SEM UM TOSTÃO', name: 'Boas-vindas', at: 'casa', steps: [
     cut('casa', 'tense', ':Tóquio. Sete anos no mar. Volto com uma mochila e um processo.', 'N:Léo? Te deportaram?', 'L:Me convidaram a sair. Com escolta.', 'K:Família reunida. Nina, cadê o dinheiro do Dom Sal?', 'N:Sexta eu pago.', 'K:Sexta foi semana passada. Levo a TV.', 'L:Quanto ela deve?', 'K:Oitenta mil. E uma TV. Meu carro tá ali, ninguém encosta. Vou mijar.', 'N:Léo... não.', 'L:Nem pensei. Pensei muito.'),
@@ -117,7 +117,7 @@ export const MISSIONS = [
   ] },
   { act: 'ATO IV — O GOLPE', name: 'O plano', at: 'diner', steps: [
     cut('diner', 'calm', 'N:Tudo dele fica no cofre do Banco Brandt. Atrás de duas portas.', 'C:A de dentro eu abro no maçarico.', 'N:A de fora é senha.', 'Z:E o crachá do porta-luvas?', 'L:Guardou com cuidado?', 'Z:Na cueca.'),
-    ['go', 'banco', 'Vá estudar o banco'], ['hold', 'banco', 6, 'Conte as câmeras sem chamar atenção'], ['go', 'diner', 'Leve as anotações para a Nina'], // BANCO
+    ['go', 'bancoin', 'Vá estudar o banco'], ['hold', 'bancoin', 6, 'Conte as câmeras sem chamar atenção'], ['go', 'diner', 'Leve as anotações para a Nina'], // BANCO
   ] },
   { act: 'ATO IV — O GOLPE', name: 'Ferramenta', at: 'penhor', steps: [
     cut('penhor', 'calm', 'T:Broca, maçarico, máscaras. Dois mil e quinhentos.', 'L:Você fatura em cima de assalto?', 'T:Em cima de otimismo.'),
@@ -136,12 +136,12 @@ export const MISSIONS = [
   { act: 'ATO IV — O GOLPE', name: 'O cofre', at: 'oficina', steps: [
     cut('oficina', 'epic', ':Sexta-feira. Dia de cobrança.', 'Z:Pintura fresca, não encosta.', 'N:Dinheiro, livro, saída. Nessa ordem.', 'L:Máscaras. Vamos.'),
     ['car', 'Entre no carro'], ['drive', 'banco', 'Vá ao Banco Brandt'], ['act', 'banco', 'Entrar no banco', 'Desça do carro e entre'], // BANCO daqui até as bolsas
-    cut('banco', 'epic', 'L:Todo mundo no chão! É um assalto. De patos.', 'P:Tô na fila há uma hora!', 'V:Ninguém assalta meu turno!'),
-    ['fight', 'banco', 3, 'Segure o segurança e os valentões'],
-    cut('banco', 'tense', 'L:Gerente. A senha.', 'G:Eu esqueço toda semana!', 'N:Então ele anota. Procura.'),
-    ['pista', 'banco', 0, -6, 'Olhar a mesa do gerente', 'Procure a senha na mesa do gerente'], ['pista', 'banco', 1, 6, 'Olhar atrás do caixa', 'Procure atrás do caixa'], ['pista', 'banco', 2, -3, 'Abrir o armário', 'Procure no armário do segurança'], ['code', 'banco', 'Digite a senha no painel'],
-    cut('banco', 'tense', 'C:Porta um. Agora a dama.'),
-    ['hold', 'banco', 8, 'Proteja a Célia enquanto ela corta'], ['fight', 'banco', 1, 'O segurança acordou'], ['hold', 'banco', 5, 'Encha as bolsas'], ['money', 20000], ['stars', 3],
+    cut('bancoin', 'epic', 'L:Todo mundo no chão! É um assalto. De patos.', 'P:Tô na fila há uma hora!', 'V:Ninguém assalta meu turno!'),
+    ['fight', 'bancoin', 3, 'Segure o segurança e os valentões'],
+    cut('bancoin', 'tense', 'L:Gerente. A senha.', 'G:Eu esqueço toda semana!', 'N:Então ele anota. Procura.'),
+    ['pista', 'bancoin', 0, -6, 'Olhar a mesa do gerente', 'Procure a senha na mesa do gerente'], ['pista', 'bancoin', 1, 6, 'Olhar atrás do caixa', 'Procure atrás do caixa'], ['pista', 'bancoin', 2, -3, 'Abrir o armário', 'Procure no armário do segurança'], ['code', 'bancoin', 'Digite a senha no painel'],
+    cut('bancoin', 'tense', 'C:Porta um. Agora a dama.'),
+    ['hold', 'bancoin', 8, 'Proteja a Célia enquanto ela corta'], ['fight', 'bancoin', 1, 'O segurança acordou'], ['hold', 'bancoin', 5, 'Encha as bolsas'], ['money', 20000], ['stars', 3],
     cut('banco', 'epic', 'Z:Os fogos acabaram! Três viaturas!', 'N:Léo... esse dinheiro não é do Sal.', 'L:É de quem?', 'N:Madame Ito.', 'C:Devolve.', 'L:Tarde.'),
     ['car', 'Entre no carro'], ['drive', 'oficina', 'Troque de carro na oficina'], ['steal', 'oficina', 'sport', '#ff4d6d', 'Pegue o esportivo limpo do Zé'], ['escape', 'Despiste todas as viaturas'],
   ] },

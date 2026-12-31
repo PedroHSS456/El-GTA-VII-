@@ -236,7 +236,7 @@ class App {
       this.camera.rotation.set(0.03, p.yaw + Math.sin(now / 14000) * 0.4, 0, 'YXZ');
     }
 
-    this.world.hour = this.hour;
+    this.world.hour = this.hour; this.world.heist = this.game?.heist;
     this.world.update(p.x, p.z);
     const rain = this.rainAmount();
     this.sky.update(dt, this.hour, rain, this.camera, this.world, (s.view + 0.4) * SIZE);

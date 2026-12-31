@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import { horizontal, vertical, JP } from './signs.js';
-import { room } from './interiors.js';
+import { room, bankHall } from './interiors.js';
 import { streetDetail, zakkyo, konbini, koban, mansion, parking, bicycle } from './tokyo.js';
 
 const MAP = `
@@ -133,7 +133,7 @@ const lantern = (b, x, y, z) => { b.cyl(x, y, z, 0.12, 0.2, 0.14, DARK, 10); b.c
 function jpHouse(b, r, w, d) {
   const color = r.pick(['#efece4', '#e6e1d8', '#d7d5cf', '#e8dcc4', '#b7c4c2', '#c9b79c']), tile = r.pick(['#3d4a5c', '#44484f', '#34404c']), wood = r.pick(['#6e4b37', '#4c3a30', '#8a6a4c']);
   b.box(0, 2.7, 0, w, 2.9, d, color, { bottom: true }); b.collide(0, 2.7, 0, w, 2.9, d);
-  room(b, r, { w, d, H: 2.7, color, kind: 'home', dx: -w / 4 });
+  room(b, r, { w, d, H: 2.7, color, kind: r.chance(0.4) ? 'homeopen' : 'home', dx: -w / 4 });
   b.box(0, 2.7, d / 2 + 0.45, w + 0.3, 0.14, 1.1, tile, { bottom: true }); b.box(0, 2.84, d / 2 + 0.2, w + 0.1, 0.12, 0.6, tile); // beiral do térreo
   b.roof(0, 5.6, 0, w + 0.8, 1.3, d + 1, tile, color);
   const n = b.fine();
@@ -339,7 +339,12 @@ export function ponte(a, r, ground, water, cz) {
   for (const x of [20.3, 27.7]) for (let z = 0; z < 48; z += 8) { strut(a, [x, y(z), z], [x, y(z + 8), z + 8], 0.18, WHITE); strut(a, [x, 9.5, z + 4], [x, y(z + 4), z + 4], 0.04, WHITE); }
   if (towers.includes(cz)) { const z = cz === towers[0] ? 0 : 48; for (const x of [19.6, 28.4]) a.box(x, -1, z === 0 ? 1.2 : 46.8, 1.6, 40, 2.4, WHITE); for (const h of [20, 37]) a.box(24, h, z === 0 ? 1.2 : 46.8, 7.2, 1.2, 1.2, WHITE, { bottom: true }); }
 }
-const MARKS = { '6,-2': torre, '6,3': sensoji };
+// o banco da missão de assalto: porta virada para a avenida, em z = 216
+function banco(a) {
+  bankHall(a.at(17, 24, 3));
+  for (const z of [6, 42]) { a.item('bench', 6, z, 1, null, 3); a.item('bush', 7.4, z + 2); }
+}
+const MARKS = { '6,-2': torre, '6,3': sensoji, '4,4': banco };
 for (let x = 9; x <= 11; x++) MARKS[`${x},4`] = meguro;
 for (let z = -1; z <= 3; z++) MARKS[`-3,${z}`] = ponte;
 export const landmark = (cx, cz) => MARKS[`${cx},${cz}`];
