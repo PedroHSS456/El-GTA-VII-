@@ -209,11 +209,11 @@ class App {
       if (now < (this.due || 0) - (this.vsync || 16.7) * 0.5) return;
       this.due = now - (this.due || 0) > step ? now + step : this.due + step;
     }
-    const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+    const real = (now - (this.last || now)) / 1000, dt = Math.min(0.05, real); // o otimizador mede o tempo de verdade
     this.last = now;
     const t0 = performance.now();
     this.renderer.info.autoReset = false; this.renderer.info.reset();
-    this.optimizer?.update(dt);
+    this.optimizer?.update(real);
     const { player: p, input, settings: s } = this;
     input.update(dt);
     const paused = this.ui.open && this.playing;

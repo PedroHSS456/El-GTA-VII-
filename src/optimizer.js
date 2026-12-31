@@ -102,20 +102,20 @@ export class Optimizer {
     app.applySettings();
   }
 
-  // mede o FPS a cada 3 s: baixo, desce um degrau (dois se muito baixo); sobrando duas vezes, sobe
+  // regra do Pedro: até 20 fps abaixa, de 40 para cima liga, no meio não mexe (medido a cada 3 s)
   _auto(dt) {
     const app = this.app;
     if (!app.playing || app.ui.open || app.world.queue?.length) return; // menu e carregamento não contam
     if (this.wait > 0) { this.wait -= dt; return; }
     this.time += dt; this.count++;
     if (this.time < 3) return;
-    const fps = this.count / this.time, goal = app.settings.fps || 45;
+    const fps = this.count / this.time, cap = +app.settings.fps, up = Math.min(40, cap || 40) - 1; // travado em 30, chegar em 30 já sobra
     this.time = 0; this.count = 0;
-    if (fps < goal * 0.83 && this.step > 0) {
+    if (fps < 21 && this.step > 0) {
       this.ceiling = this.step - 1; this.blocked = 20; // não volta logo ao degrau que pesou
       this.good = 0;
-      this._step(this.step - (fps < goal * 0.6 ? 2 : 1));
-    } else if (fps > goal * 0.94) {
+      this._step(this.step - (fps < 14 ? 2 : 1));
+    } else if (fps >= up) {
       if (this.blocked > 0) this.blocked--; else this.ceiling = LADDER.length - 1;
       if (++this.good >= 2 && this.step < this.ceiling) { this.good = 0; this._step(this.step + 1); }
     } else this.good = 0;
