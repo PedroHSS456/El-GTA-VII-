@@ -179,11 +179,11 @@ export class UI {
         () => this.app.optimizer.isEnabled(),
         (v) => { this.app.optimizer.setEnabled(v); queueMicrotask(() => this.render(false)); });
       help(master, 'desliga ou restaura o sistema de otimização');
-      const item = this.choice('Nível de otimização', [['off', 'Máximo (sem otimização)'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']],
+      const item = this.choice('Nível de otimização', [['off', 'Máximo (sem otimização)'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto'], ['auto', 'Automático']],
         () => this.app.optimizer.getLevel(),
         (v) => { this.app.optimizer.apply(v); queueMicrotask(() => this.render(false)); });
       item.node.hidden = !this.app.optimizer.isEnabled();
-      help(item, 'ajusta resolução, distância, LOD, impostores e partículas');
+      help(item, 'Automático liga e desliga os efeitos sozinho conforme o FPS');
       const culling = this.choice('Frustum culling', [[true, 'Ligado'], [false, 'Desligado']],
         () => !!s.frustum,
         (v) => this.app.optimizer.setFrustumCulling(v));

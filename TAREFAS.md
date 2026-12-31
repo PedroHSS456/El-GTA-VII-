@@ -15,6 +15,7 @@ FPS, som, controle físico e as 25 missões jogadas de verdade (o teste automát
 Armas de fogo. Salvar no meio da missão. Interior de galpões.
 
 ## Feito
+- 31/12: nível "Automático" na otimização (`LADDER` em `optimizer.js`).
 - 31/12: interior do banco, casas de porta aberta, normal/roughness map mais visíveis (fachada usa roughness com PBR), detalhes de parede e rua.
 - 30/12: interiores das lojas e térreos com horário; oclusão por horizonte; trava de FPS; SSAO desligado por padrão.
 - 30/12: história "Dinheiro Sujo" (25 missões, 3 finais), roubo de carro, perseguição, briga, senha.

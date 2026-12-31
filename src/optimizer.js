@@ -1,4 +1,17 @@
 // optimizer.js — perfis ligados às APIs reais do jogo, com controle mestre.
+// nível Automático: degraus do mais leve (tudo desligado) ao mais bonito
+const AUTO_KEYS = ['res', 'view', 'lod', 'impostor', 'aa', 'shadows', 'bloom', 'rays', 'grading', 'blur', 'reflect', 'pbr', 'ssao'];
+const LADDER = [
+  //res view lod imp aa somb bloom raios cor mov reflexo pbr ssao
+  [55, 2, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 'off'],
+  [65, 2, 3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 'off'],
+  [70, 3, 2, 2, 0, 0, 1, 0, 2, 0, 0, 0, 'off'],
+  [75, 3, 2, 2, 1, 0, 1, 0, 2, 0, 0, 1, 'off'],
+  [75, 3, 2, 2, 1, 1, 2, 1, 2, 0, 0, 2, 'off'],
+  [85, 3, 2, 2, 1, 2, 2, 2, 2, 1, 1, 2, 'off'],
+  [100, 4, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 'low'],
+];
+
 export class Optimizer {
   constructor(app) {
     this.app = app;
@@ -36,13 +49,22 @@ export class Optimizer {
       high:   { res: 100, view: 4, temporal: false, occlusion: true, lod: 1, impostor: 1, bake: true, quant: true, rain: 1200, target: 1 / 50 },
     };
     this._captureBase();
-    this.level = ['off', 'low', 'medium', 'high'].includes(level) ? level : 'medium';
+    this.level = ['off', 'low', 'medium', 'high', 'auto'].includes(level) ? level : 'medium';
+    if (this.level !== 'auto') this._leaveAuto();
     s.optimization = this.level;
     this.scale = 1;
     this.elapsed = 0;
 
     if (!this.enabled) {
       this._restoreBase();
+      app.save?.();
+      return;
+    }
+
+    if (this.level === 'auto') {
+      s.autoBase ||= Object.fromEntries(AUTO_KEYS.map((k) => [k, s[k]])); // o que o jogador tinha
+      this.ceiling = LADDER.length - 1; this.good = 0;
+      this._step(s.autoStep ?? 3);
       app.save?.();
       return;
     }
@@ -63,8 +85,45 @@ export class Optimizer {
     app.save?.();
   }
 
+  _leaveAuto() {
+    const s = this.app.settings;
+    if (s.autoBase) Object.assign(s, s.autoBase);
+    delete s.autoBase;
+  }
+
+  _step(n) {
+    const app = this.app, s = app.settings;
+    this.step = Math.max(0, Math.min(LADDER.length - 1, n));
+    AUTO_KEYS.forEach((k, i) => { s[k] = LADDER[this.step][i]; });
+    s.autoStep = this.step; this.scale = 1;
+    this.particleScale = this.step < 2 ? 0.35 : this.step < 5 ? 0.65 : 1;
+    this.time = 0; this.count = 0; this.wait = 3; // deixa assentar antes de medir de novo
+    this._applyWorld();
+    app.applySettings();
+  }
+
+  // mede o FPS a cada 3 s: baixo, desce um degrau (dois se muito baixo); sobrando duas vezes, sobe
+  _auto(dt) {
+    const app = this.app;
+    if (!app.playing || app.ui.open || app.world.queue?.length) return; // menu e carregamento não contam
+    if (this.wait > 0) { this.wait -= dt; return; }
+    this.time += dt; this.count++;
+    if (this.time < 3) return;
+    const fps = this.count / this.time, goal = app.settings.fps || 45;
+    this.time = 0; this.count = 0;
+    if (fps < goal * 0.83 && this.step > 0) {
+      this.ceiling = this.step - 1; this.blocked = 20; // não volta logo ao degrau que pesou
+      this.good = 0;
+      this._step(this.step - (fps < goal * 0.6 ? 2 : 1));
+    } else if (fps > goal * 0.94) {
+      if (this.blocked > 0) this.blocked--; else this.ceiling = LADDER.length - 1;
+      if (++this.good >= 2 && this.step < this.ceiling) { this.good = 0; this._step(this.step + 1); }
+    } else this.good = 0;
+  }
+
   _restoreBase() {
     const app = this.app, s = app.settings;
+    this._leaveAuto();
     if (this.base) Object.assign(s, this.base);
     this.scale = 1;
     this.particleScale = 1;
@@ -98,6 +157,7 @@ export class Optimizer {
 
   update(dt) {
     if (!this.enabled || this.level === 'off' || !Number.isFinite(dt) || dt <= 0 || dt > 0.25) return;
+    if (this.level === 'auto') return this._auto(dt);
     this.frameAverage += (dt - this.frameAverage) * 0.06;
     this.elapsed += dt;
     if (this.elapsed < 2) return;
