@@ -59,16 +59,16 @@ function person(b, x, z, shirt, o = {}) {
 // painel subdividido: dá piso com tábuas/ladrilho e permite a luz variar pela parede
 function grid(b, nu, nv, at, color) { for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) b.solid.quad(at(i / nu, j / nv), at((i + 1) / nu, j / nv), at((i + 1) / nu, (j + 1) / nv), at(i / nu, (j + 1) / nv), color(i, j)); }
 function shell(n, st, w, H, z0, z1, r) {
-  const x0 = -w / 2 + 0.18, x1 = w / 2 - 0.18, W = x1 - x0, D = z1 - z0, nu = Math.ceil(W / (st.deck ? 0.2 : 0.55)), nv = Math.ceil(D / (st.deck ? 0.9 : 0.55));
+  const x0 = -w / 2 + 0.18, x1 = w / 2 - 0.18, W = x1 - x0, D = z1 - z0, nu = Math.ceil(W / (st.deck ? 0.3 : 0.75)), nv = Math.ceil(D / (st.deck ? 1.3 : 0.75));
   grid(n, nu, nv, (u, v) => n.p(x0 + u * W, 0.022, z1 - v * D), (i, j) => (st.deck ? st.floor[(i + ((j + (i % 3)) >> 1)) & 1] : st.floor[(i + j) & 1]));
   const walls = [[(u, v) => n.p(x0 + u * W, v * H, z0 + 0.04), W], [(u, v) => n.p(x0 + 0.02, v * H, z1 - 0.2 - u * (D - 0.24)), D], [(u, v) => n.p(x1 - 0.02, v * H, z0 + u * (D - 0.2)), D]];
   for (const [at, len] of walls) {
-    const cols = Math.ceil(len / 0.5);
+    const cols = Math.ceil(len / 0.8);
     grid(n, cols, 2, (u, v) => at(u, v * (0.95 / H)), (i) => (i % 2 ? st.low : st.wall === st.low ? st.wall : st.low));
-    grid(n, Math.ceil(len / 0.8), 6, (u, v) => at(u, 0.95 / H + v * (1 - 0.95 / H)), () => st.wall);
+    grid(n, Math.ceil(len / 1.5), 3, (u, v) => at(u, 0.95 / H + v * (1 - 0.95 / H)), () => st.wall);
     for (let i = 0; i < cols; i++) { const p = at((i + 0.5) / cols, 0.95 / H); n.solid.quad(at(i / cols, 0.93 / H), at((i + 1) / cols, 0.93 / H), at((i + 1) / cols, 1.0 / H), at(i / cols, 1.0 / H), WOOD2); void p; }
   }
-  grid(n, Math.ceil(W / 0.8), Math.ceil(D / 0.8), (u, v) => n.p(x0 + u * W, H - 0.03, z0 + 0.1 + v * (D - 0.3)), () => '#efece4');
+  grid(n, Math.ceil(W / 1.6), Math.ceil(D / 1.6), (u, v) => n.p(x0 + u * W, H - 0.03, z0 + 0.1 + v * (D - 0.3)), () => '#efece4');
 }
 // ---------- cada tipo de loja ----------
 function furnish(n, base, r, kind, w, H, zb, z1, dx, st) {
@@ -255,6 +255,11 @@ function bake(b, inn, from, lamps, zc, hw, hd, st) {
 }
 
 // monta a sala com a frente em z = d/2; quem chama desenha os andares de cima
+// guarda o retângulo da sala: de dentro dela, só se vê a rua pela frente
+function indoor(b, hw, zb, z1) {
+  const a = b.p(-hw, 0, zb), c = b.p(hw, 0, z1), l = b.p(-hw, 0, z1), q = b.p(hw, 0, z1), o = b.p(0, 0, 0), n = b.p(0, 0, 1);
+  b.indoors.push([Math.min(a[0], c[0]), Math.min(a[2], c[2]), Math.max(a[0], c[0]), Math.max(a[2], c[2]), l[0], l[2], q[0], q[2], n[0] - o[0], n[2] - o[2]]);
+}
 export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = kind === 'home' }) {
   const sched = HOURS[kind], home = kind === 'home' || kind === 'homeopen';
   if (kind === 'homeopen') kind = 'home';
@@ -268,6 +273,7 @@ export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = k
     b.collide(dx, 0, z1 - 0.07, 1.5, 2.45, 0.14);
     const box = b.colliders[b.colliders.length - 1], o = b.p(0, 0, 0), n = b.p(0, 0, 1); box[6] = sched; box[7] = [n[0] - o[0], n[2] - o[2]];
   }
+  if (!locked) indoor(b, w / 2, zb, z1);
   const seed = r.int(1, 1e9);
   b.later.push((layers) => {
     const t = Object.create(b); t.layers = layers;
@@ -305,6 +311,7 @@ export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = k
 // Banco Brandt: salão com caixas, mesa do gerente, armário do segurança e o cofre redondo.
 // Frente em z = +9; o jogador anda por dentro (as pistas da missão ficam em x = -6, -3 e 6, z = 2.6).
 export function bankHall(b) {
+  indoor(b, 10, -9, 9);
   const W = 20, D = 18, H = 4.6, z0 = -D / 2, z1 = D / 2, STONE = '#d9d0c0', DEEP = '#8a8170', BRASS = '#d8b45a';
   const st = { wall: '#e8dfcc', low: '#4c3a30', floor: ['#d8d2c4', '#8d877c'], light: [1.1, 1.02, 0.9], amb: 0.6 };
   const solid = (x, z, w, d, h = 1.1) => b.collide(x, 0, z, w, h, d);

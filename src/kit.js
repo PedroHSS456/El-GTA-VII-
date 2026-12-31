@@ -241,8 +241,9 @@ export function tower(b, r, w, d, floors, style, color, cell) {
   shopFront(b, r, w, d, color);
   let y = 4.22, cw = w, cd = d;
   const wall = style === 'glass' ? '#c8c6c0' : color, glassy = style === 'glass';
+  const step2 = style !== 'deco' && Math.floor(floors * 0.7) && r.chance(0.7) ? Math.floor(floors * 0.7) : -1; // andar do recuo
   for (let f = 0; f < floors; f++) {
-    if (style !== 'deco' && f && f === Math.floor(floors * 0.7) && r.chance(0.7)) { // recuo com terraço
+    if (f === step2) { // recuo com terraço
       cw -= 2.4; cd -= 2.4;
       faces(b, cw + 2.2, cd + 2.2, (s, len, half) => { s.box(0, y + 1, half - 0.08, len, 0.09, 0.09, DARK); for (let x = -len / 2; x <= len / 2; x += 1.1) s.box(x, y, half - 0.08, 0.06, 1, 0.06, DARK); });
       for (const sx of [-1, 1]) b.item('bush', (sx * cw) / 2 + sx * 0.6, 0, 0.8, null, 0, y);
@@ -250,15 +251,17 @@ export function tower(b, r, w, d, floors, style, color, cell) {
     b.box(0, y, 0, cw - 0.5, fh, cd - 0.5, GLASS); // miolo de vidro, recuado
     faces(b, cw, cd, (s, len, half, dir) => {
       const cols = Math.max(2, Math.round(len / (glassy ? 1.8 : style === 'office' ? 2.4 : 3.2))), step = len / cols, pier = glassy ? 0.09 : style === 'office' ? 0.75 : 0.95;
-      for (let i = 0; i <= cols; i++) s.box(-len / 2 + (pier / 2) + (i / cols) * (len - pier), y, half - 0.14, pier, fh, 0.3, glassy ? '#dfe2e4' : wall);
+      // pilar inteiro de uma vez e peitoril unido à verga do andar de baixo: mesma fachada, muito menos triângulo
+      if (f === 0 || f === step2) for (let i = 0; i <= cols; i++) s.box(-len / 2 + (pier / 2) + (i / cols) * (len - pier), y, half - 0.14, pier, fh * ((f === 0 && step2 > 0 ? step2 : floors) - f), 0.3, glassy ? '#dfe2e4' : wall);
       const sill = glassy ? 0.3 : 0.95, head = glassy ? 0.06 : 0.55;
-      slab(s, 0, y, half - 0.17, len - 0.1, sill, 0.28, wall);
-      if (!glassy) { slab(s, 0, y + fh - head, half - 0.17, len - 0.1, head, 0.28, wall); slab(s, 0, y + sill, half - 0.02, len, 0.09, 0.22, TRIM); }
+      const joined = f && f !== step2 ? head : 0;
+      slab(s, 0, y - joined, half - 0.17, len - 0.1, sill + joined, 0.28, wall);
+      if (!glassy) { if (f === floors - 1 || f === step2 - 1) slab(s, 0, y + fh - head, half - 0.17, len - 0.1, head, 0.28, wall); slab(s, 0, y + sill, half - 0.02, len, 0.09, 0.22, TRIM); }
       for (let i = 0; i < cols; i++) {
         const x = -len / 2 + (i + 0.5) * step, gw = step - pier, gh = fh - sill - head;
         if (r.chance(0.24)) pane(s, x, y + sill + 0.09, half - 0.24, gw - 0.08, gh - 0.14, r.pick(LIT), true);
         const n = s.fine(); // caixilho, cortina e ar-condicionado
-        n.box(x, y + sill, half - 0.22, 0.05, gh, 0.05, glassy ? '#9aa3a8' : TRIM); if (!glassy) n.box(x, y + sill + gh * 0.62, half - 0.22, gw, 0.05, 0.05, TRIM);
+        pane(n, x, y + sill, half - 0.2, 0.05, gh, glassy ? '#9aa3a8' : TRIM); if (!glassy) pane(n, x, y + sill + gh * 0.62, half - 0.2, gw, 0.05, TRIM);
         if (!glassy && (i * 7 + f * 3 + dir) % 5 === 1) pane(n, x - gw * 0.28, y + sill + 0.1, half - 0.23, gw * 0.3, gh - 0.16, '#ffe2b8');
         if (style === 'office' && (i + f * 5 + dir) % 9 === 2) { n.box(x, y + 0.3, half + 0.16, 0.75, 0.45, 0.34, '#c8c6c0'); n.box(x - 0.1, y + 0.37, half + 0.34, 0.4, 0.31, 0.02, '#5d6167'); }
         if (style === 'deco') { slab(s, x, y + sill + gh, half + 0.2, gw + 0.45, 0.1, 0.55, TRIM); if (dir === 0 && (i === 0 || i === cols - 1)) n.box(x, y + 0.45, half + 0.02, gw * 0.7, 0.07, 0.04, neon); }
@@ -267,7 +270,7 @@ export function tower(b, r, w, d, floors, style, color, cell) {
         slab(s, 0, y, half + 0.5, len - 0.6, 0.16, 1.1, TRIM);
         s.box(0, y + 1.1, half + 1.01, len - 0.6, 0.07, 0.07, DARK);
         for (let x = -len / 2 + 0.35; x <= len / 2 - 0.3; x += 1.5) s.box(x, y + 0.16, half + 1.01, 0.06, 0.95, 0.06, DARK);
-        const n = s.fine(); for (let x = -len / 2 + 0.5; x <= len / 2 - 0.4; x += 0.25) n.box(x, y + 0.16, half + 1.01, 0.025, 0.95, 0.025, '#5d6167');
+        const n = s.fine(); for (let x = -len / 2 + 0.5; x <= len / 2 - 0.4; x += 0.3) pane(n, x, y + 0.16, half + 1.01, 0.03, 0.95, '#5d6167');
         for (let i = 0; i < cols; i++) if ((i + f * 2) % 3 === 0) { const x = -len / 2 + (i + 0.5) * step; n.box(x, y + 0.16, half + 0.6, 0.36, 0.3, 0.36, '#b05c42'); n.cyl(x, y + 0.46, half + 0.6, 0.24, 0.3, 0.3, '#3f8a55', 9); n.cyl(x, y + 0.76, half + 0.6, 0.3, 0.04, 0.3, '#54a060', 9); }
       }
     });

@@ -89,7 +89,7 @@ export class Buffer {
 
 // Um Builder é um pedaço do mundo. `at()` cria um sub-sistema girado em 90° (dir 0..3).
 export class Builder {
-  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.detail = new Buffer(); this.facades = [new Buffer(), new Buffer(), new Buffer(), new Buffer()]; this.layers = {}; this.later = []; this.items = []; this.colliders = []; this.occluders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.indoors = []; this.detail = new Buffer(); this.facades = [new Buffer(), new Buffer(), new Buffer(), new Buffer()]; this.layers = {}; this.later = []; this.items = []; this.colliders = []; this.occluders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
   fine() { const b = Object.create(this); b.solid = this.detail; return b; }
   at(x, z, dir = 0) {
     const b = Object.create(this);
@@ -175,6 +175,9 @@ export class Builder {
     const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, y1 = y + h;
     const a = this.p(x0, y, z0), b = this.p(x1, y, z0), c = this.p(x1, y, z1), e = this.p(x0, y, z1);
     const A = this.p(x0, y1, z0), B = this.p(x1, y1, z0), C = this.p(x1, y1, z1), E = this.p(x0, y1, z1);
+    // peça chapada: só as faces que aparecem (2 ou 4 triângulos em vez de 10)
+    if (h <= 0.02) { buf.quad(A, E, C, B, color); if (opt.bottom) buf.quad(a, b, c, e, color); if (opt.solid) this.collide(x, y, z, w, h, d); return; }
+    if (d <= 0.015 || w <= 0.015) { if (d <= 0.015) { buf.quad(e, c, C, E, color); buf.quad(b, a, A, B, color); } else { buf.quad(c, b, B, C, color); buf.quad(a, e, E, A, color); } if (opt.solid) this.collide(x, y, z, w, h, d); return; }
     buf.quad(A, E, C, B, color);
     buf.quad(e, c, C, E, color);
     buf.quad(b, a, A, B, color);
@@ -196,7 +199,7 @@ export class Builder {
   }
   // cilindro / cone de poucos lados (copa de árvore, poste, roda)
   cyl(x, y, z, r0, r1, h, color, sides = 6, opt = {}) {
-    if (sides >= 5) { const m = Math.max(r0, r1); sides = Math.min(Math.max(14, sides), m < 0.06 ? 5 : m < 0.16 ? 7 : m < 0.5 ? 11 : 16); } // fino não precisa de tantos lados
+    if (sides >= 5) { const m = Math.max(r0, r1); sides = Math.min(Math.max(10, sides), m < 0.06 ? 5 : m < 0.16 ? 6 : m < 0.5 ? 9 : 14); } // fino não precisa de tantos lados
     const buf = opt.glow ? this.glow : this.solid;
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2, b = ((i + 1) / sides) * Math.PI * 2;
@@ -208,7 +211,7 @@ export class Builder {
         const o = this.p(0, 0, 0), ny = (r0 - r1) / (h || 1), nb = this.p(Math.cos(b), 0, Math.sin(b)), na = this.p(Math.cos(a), 0, Math.sin(a));
         [nb, na, na, nb, na, nb].forEach((m, k) => { const l = Math.hypot(1, ny); buf.nor[start + k * 3] = (m[0] - o[0]) / l; buf.nor[start + k * 3 + 1] = ny / l; buf.nor[start + k * 3 + 2] = (m[2] - o[2]) / l; });
       }
-      buf.tri(q1, q0, this.p(x, y + h, z), color);
+      if (r1 >= 0.045) buf.tri(q1, q0, this.p(x, y + h, z), color); // tampa de peça fina não se vê
     }
     if (opt.solid) this.collide(x, y, z, r0 * 1.6, h, r0 * 1.6);
   }

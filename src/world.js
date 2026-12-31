@@ -287,7 +287,7 @@ export class World {
     group.userData = { detail, lit, facades, small, paint, rooms, center, later: b.later, colliders: b.colliders, inside: null };
     for (const m of group.children) this.boxed(m);
     for (const m of group.children) m.matrixAutoUpdate = false; // nada aqui se mexe
-    return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
+    return { group, indoors: b.indoors, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
   }
 
   boxed(m) { // caixa de cada malha, para o teste de oclusão
@@ -597,6 +597,8 @@ export class World {
     const bins = this.bins || (this.bins = Array.from({ length: 360 }, () => []));
     for (const list of bins) list.length = 0;
     this.eye = { x: eye.x, y: eye.y, z: eye.z };
+    this.inRoom = null; // dentro de uma sala, tudo atrás das paredes some
+    if (on && eye.y < 5) for (const c of this.chunks.values()) for (const q of c.indoors || []) if (eye.x > q[0] && eye.x < q[2] && eye.z > q[1] && eye.z < q[3]) this.inRoom = q;
     if (on) {
       const STEP = Math.PI / 180;
       for (const c of this.chunks.values()) for (const b of c.occluders) {
@@ -628,6 +630,15 @@ export class World {
 
   // a caixa (retângulo no chão + altura do topo) está toda atrás de prédios?
   hidden(x0, z0, x1, top, z1) {
+    if (this.inRoom) { // só passa o que está à frente da fachada e no leque que ela deixa ver
+      const [, , , , ax, az, bx, bz, nx, nz] = this.inRoom, e = this.eye;
+      const all = (f) => f(x0, z0) && f(x1, z0) && f(x0, z1) && f(x1, z1);
+      if (all((px, pz) => (px - ax) * nx + (pz - az) * nz < -0.5)) return true;
+      for (const [px1, pz1, px2, pz2] of [[ax, az, bx, bz], [bx, bz, ax, az]]) {
+        const dx = px1 - e.x, dz = pz1 - e.z, side = Math.sign(dx * (pz2 - e.z) - dz * (px2 - e.x));
+        if (side && all((px, pz) => (dx * (pz - e.z) - dz * (px - e.x)) * side < -0.5)) return true;
+      }
+    }
     const { x, y, z } = this.eye, near = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
     if (near < 2) return false;
     const far = Math.hypot(Math.max(x - x0, x1 - x), Math.max(z - z0, z1 - z)), slope = (top - y) / (top > y ? near : far);
