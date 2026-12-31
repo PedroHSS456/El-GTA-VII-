@@ -84,11 +84,12 @@ class App {
   // mapa fixo: a cidade é sempre Porto Palma
   loadWorld() {
     this.world = new World(this.scene, 'porto-palma', this.optim());
-    this.world.radius = this.settings.view;
+    this.world.radius = 1; // abre só com os blocos em volta; o resto entra um por quadro
     this.world.setPbr(this.settings.pbr > 0);
     const pos = this.data.save?.pos, at = pos || this.world.spawn;
     Object.assign(this.player, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: pos?.yaw ?? 0.45, pitch: 0 });
     this.world.update(this.player.x, this.player.z, true);
+    this.world.radius = this.settings.view;
     this.hour = this.data.save?.hour ?? 17.7;
     this.district = null;
   }

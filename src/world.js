@@ -279,7 +279,32 @@ export class World {
     const natural = kind === 'fora';
     if (natural && this.terrainData) group.add(this.terrainMesh(cx, cz));
     const rooms = [];
-    for (const [key, l] of Object.entries(b.layers)) {
+    this.addRooms(group, rooms, b.layers);
+    // as listas cruas já viraram malha: solta a memória (o montador de interiores ainda segura o Builder)
+    for (const buf of [b.solid, b.glow, b.sign, b.paint, b.beams, b.detail, b.water, g.solid, g.glow, g.paint, ...b.facades, ...Object.values(b.layers).flatMap((l) => [l.solid, l.sign])]) if (buf) buf.pos = buf.nor = buf.col = buf.uv = buf.layer = null;
+    b.layers = null;
+    const center = [(cx + 0.5) * SIZE, (cz + 0.5) * SIZE];
+    group.userData = { detail, lit, facades, small, paint, rooms, center, later: b.later, colliders: b.colliders, inside: null };
+    for (const m of group.children) this.boxed(m);
+    for (const m of group.children) m.matrixAutoUpdate = false; // nada aqui se mexe
+    return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
+  }
+
+  boxed(m) { // caixa de cada malha, para o teste de oclusão
+    const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox), p = m.position;
+    m.userData.box = [bb.min.x + p.x, bb.min.y + p.y, bb.min.z + p.z, bb.max.x + p.x, bb.max.y + p.y, bb.max.z + p.z];
+    m.userData.on = true;
+  }
+
+  addRooms(group, rooms, layers) {
+    const o = this.opts, made = [];
+    const put = (buf, mat) => {
+      const m = buf.mesh(mat, o.quant);
+      if (!m) return null;
+      m.frustumCulled = o.frustum; m.matrixAutoUpdate = false; group.add(m); made.push(m);
+      return m;
+    };
+    for (const [key, l] of Object.entries(layers)) {
       const [sched, part] = key.split('.');
       for (let i = 0; i < l.solid.nor.length; i += 3) { // sombreado fixo, para a sala não ficar chapada
         const k = l.solid.nor[i + 1] > 0.5 ? 1 : l.solid.nor[i + 1] < -0.5 ? 0.85 : Math.abs(l.solid.nor[i]) > 0.5 ? 0.72 : 0.9;
@@ -289,15 +314,27 @@ export class World {
       const solid = put(l.solid, this.lambert), sign = put(l.sign, part === 'glass' ? this.glass : drawn ? this.art : this.sign);
       rooms.push({ sched, part, meshes: [solid, sign].filter(Boolean), solid, sign });
     }
-    const center = [(cx + 0.5) * SIZE, (cz + 0.5) * SIZE];
-    group.userData = { detail, lit, facades, small, paint, rooms, center };
-    for (const m of group.children) { // caixa de cada malha, para o teste de oclusão
-      const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox), p = m.position;
-      m.userData.box = [bb.min.x + p.x, bb.min.y + p.y, bb.min.z + p.z, bb.max.x + p.x, bb.max.y + p.y, bb.max.z + p.z];
-      m.userData.on = true;
+    return made;
+  }
+
+  // monta os interiores de um bloco quando chega perto e joga fora quando fica longe (memória do celular)
+  interiors(c, far, budget) {
+    const u = c.group.userData;
+    if (!u.later.length) return budget;
+    if (!u.inside && far < 24 && budget) {
+      const layers = {}, before = u.colliders.length;
+      for (const make of u.later) make(layers);
+      if (u.solidified) u.colliders.length = before; else u.solidified = true; // os móveis só entram na colisão uma vez
+      const first = u.rooms.length, meshes = this.addRooms(c.group, u.rooms, layers);
+      for (const m of meshes) this.boxed(m);
+      u.inside = { meshes, first, count: u.rooms.length - first };
+      return budget - 1;
     }
-    for (const m of group.children) m.matrixAutoUpdate = false; // nada aqui se mexe
-    return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
+    if (u.inside && far > 45) {
+      for (const m of u.inside.meshes) { c.group.remove(m); m.geometry.dispose(); }
+      u.rooms.splice(u.inside.first, u.inside.count); u.inside = null;
+    }
+    return budget;
   }
 
   road(s, g, r, kind, corner) {
@@ -517,6 +554,8 @@ export class World {
   // nível de detalhe e occlusion culling
   cull(camera) {
     this.horizon(camera.position);
+    let budget = 1; // um bloco de interiores por quadro, para não engasgar
+    for (const c of this.chunks.values()) { const at = c.group.userData.center; budget = this.interiors(c, Math.max(0, Math.hypot(at[0] - camera.position.x, at[1] - camera.position.z) - 34), budget); }
     const x = camera.position.x, z = camera.position.z, { lod, occlusion, pbr } = this.opts, k = [1, 1.5, 1, 0.65][lod], reach = [0, 24, 44, 80][pbr];
     for (const c of this.chunks.values()) {
       const { detail, lit, small, paint } = c.group.userData;

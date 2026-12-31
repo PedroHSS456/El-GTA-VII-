@@ -2,6 +2,7 @@
 // arte desenhada (shopart.js), atendente e horário.
 import * as THREE from 'three';
 import { Buffer } from './builder.js';
+import { rng } from './rng.js';
 import { JP } from './signs.js';
 import { ART } from './shopart.js';
 
@@ -32,8 +33,8 @@ function layer(b, key) {
   c.solid = l.solid; c.sign = l.sign; return c;
 }
 // ---------- formas ----------
-const ball = (b, x, y, z, r, color, sx = 1, sy = 1, sz = 1, glow) => { const g = new THREE.IcosahedronGeometry(r, 1); g.scale(sx, sy, sz); g.translate(x, y, z); b.shape(g, color, { glow }); };
-const tube = (b, x, y, z, r0, r1, h, color, n = 10, rz = 0, rx = 0) => { const g = new THREE.CylinderGeometry(r1, r0, h, n); g.translate(0, h / 2, 0); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z); b.shape(g, color); };
+const ball = (b, x, y, z, r, color, sx = 1, sy = 1, sz = 1, glow) => { const g = new THREE.IcosahedronGeometry(r, r > 0.11 ? 1 : 0); g.scale(sx, sy, sz); g.translate(x, y, z); b.shape(g, color, { glow }); };
+const tube = (b, x, y, z, r0, r1, h, color, n = 10, rz = 0, rx = 0) => { const g = new THREE.CylinderGeometry(r1, r0, h, Math.max(4, Math.min(n, Math.ceil(Math.max(r0, r1) * 40) + 4)), 1, Math.max(r0, r1) < 0.04); g.translate(0, h / 2, 0); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z); b.shape(g, color); };
 const bottle = (b, x, y, z, color, s = 1) => { tube(b, x, y, z, 0.045 * s, 0.045 * s, 0.17 * s, color, 7); tube(b, x, y + 0.17 * s, z, 0.045 * s, 0.016 * s, 0.05 * s, color, 7); tube(b, x, y + 0.22 * s, z, 0.016 * s, 0.016 * s, 0.06 * s, PAPER, 6); };
 const bowl = (b, x, y, z) => { tube(b, x, y, z, 0.07, 0.15, 0.1, '#c4332b', 12); tube(b, x, y + 0.092, z, 0.135, 0.135, 0.012, '#d98a2b', 12); ball(b, x - 0.04, y + 0.11, z, 0.04, '#fdfbf2', 1, 0.5); ball(b, x - 0.04, y + 0.128, z, 0.017, '#f2a21d'); b.box(x + 0.05, y + 0.1, z - 0.03, 0.05, 0.08, 0.008, '#1d3b30'); b.box(x, y + 0.13, z + 0.11, 0.3, 0.012, 0.016, WOOD2); };
 function stool(b, x, z, seat = '#c4332b') { tube(b, x, 0, z, 0.17, 0.15, 0.03, METAL, 12); tube(b, x, 0.03, z, 0.035, 0.035, 0.52, METAL, 8); tube(b, x, 0.2, z, 0.13, 0.13, 0.025, METAL, 12); tube(b, x, 0.55, z, 0.18, 0.2, 0.06, seat, 14); ball(b, x, 0.61, z, 0.18, seat, 1, 0.22, 1); }
@@ -267,21 +268,26 @@ export function room(b, r, { w, d, H, kind, color, dx = w / 2 - 1.15, locked = k
     b.collide(dx, 0, z1 - 0.07, 1.5, 2.45, 0.14);
     const box = b.colliders[b.colliders.length - 1], o = b.p(0, 0, 0), n = b.p(0, 0, 1); box[6] = sched; box[7] = [n[0] - o[0], n[2] - o[2]];
   }
-  const inn = layer(b, `${sched}.room`); inn.art = layer(b, `${sched}.art`);
+  const seed = r.int(1, 1e9);
+  b.later.push((layers) => {
+    const t = Object.create(b); t.layers = layers;
+    const r = rng(seed);
+  const inn = layer(t, `${sched}.room`); inn.art = layer(t, `${sched}.art`);
   const from = inn.solid.col.length;
   shell(inn, st, w, H, zb, z1, r);
-  const [px, pz, look] = furnish(inn, b, r, kind, w, H, zb, z1, dx, st);
+  const [px, pz, look] = furnish(inn, t, r, kind, w, H, zb, z1, dx, st);
   // luz assada: lâmpadas no teto, cantos e rodapés mais escuros
   const lamps = [];
   for (const x of w > 5 ? [-w / 4, w / 4] : [0]) for (const z of [zb + 1.4, zb + 3.8]) { if (z > z1) continue; lamps.push(b.p(x, H - 0.25, z)); inn.box(x, H - 0.075, z, 0.95, 0.03, 0.32, '#c8ccd0', { bottom: true }); inn.box(x, H - 0.09, z, 0.85, 0.02, 0.24, '#fffdf0', { bottom: true }); }
-  bake(b, inn, from, lamps, zc, w / 2 - 0.2, depth / 2, st);
-  const staff = layer(b, `${sched}.staff`), from2 = staff.solid.col.length;
+  bake(t, inn, from, lamps, zc, w / 2 - 0.2, depth / 2, st);
+  const staff = layer(t, `${sched}.staff`), from2 = staff.solid.col.length;
   person(staff, px, pz, look.shirt, look);
   if (!home) {
     staff.plate(dx, 2.54, z1 + 0.03, 0.8, 0.27, JP.open);
     if (kind !== 'police' && w > 5.5 && r.chance(0.7)) person(staff, Math.max(-w / 2 + 0.9, dx - 2), z1 - 1.3, r.pick(GOODS), { pants: r.pick(['#3a3f55', '#4a4038', '#2b2a33']), hair: r.pick([DARK, '#4a3020', '#7a5a3a']) });
   }
   for (let i = from2; i < staff.solid.col.length; i += 3) { const k = 0.82 + 0.18 * Math.max(0, staff.solid.nor[i + 1] * 0.5 + 0.7); for (let j = 0; j < 3; j++) staff.solid.col[i + j] = Math.min(1, staff.solid.col[i + j] * k * st.light[j]); }
+  });
   if (sched === 'all') return;
   const shut = layer(b, `${sched}.shut`), style = kind === 'home' ? 1 : r.int(0, 2);
   if (style === 0) { // porta de aço com caixa e frisos
@@ -316,7 +322,9 @@ export function bankHall(b) {
     layer(b, 'all.glass').plate(s * 5.6, 0.35, z1 - 0.05, 8.5, 3.9, ART.glass);
   }
   layer(b, 'all.deco').plate(0, H + 0.45, z1 + 0.06, 8, 1, ART.bank);
-  const inn = layer(b, 'all.room'), art = layer(b, 'all.art'), from = inn.solid.col.length;
+  b.later.push((layers) => {
+    const t = Object.create(b); t.layers = layers;
+  const inn = layer(t, 'all.room'), art = layer(t, 'all.art'), from = inn.solid.col.length;
   shell(inn, st, W, H, z0 + 0.1, z1, null);
   const n = inn;
   // caixas: balcão de mármore com vidro e separadores
@@ -348,11 +356,12 @@ export function bankHall(b) {
   for (const s of [-1, 1]) { const side = art.at(s * (W / 2 - 0.22), 3, s < 0 ? 1 : 3); side.plate(0, 1.4, 0, 1.3, 1.95, ART[s < 0 ? 'fuji' : 'sakura']); }
   const lamps = [];
   for (const x of [-6, 0, 6]) for (const z of [-5.5, 0, 5.5]) { lamps.push(b.p(x, H - 0.3, z)); inn.box(x, H - 0.09, z, 1.3, 0.05, 1.3, BRASS, { bottom: true }); inn.box(x, H - 0.12, z, 1.05, 0.03, 1.05, '#fffdf0', { bottom: true }); }
-  bake(b, inn, from, lamps, 0, W / 2 - 0.2, D / 2, st);
+  bake(t, inn, from, lamps, 0, W / 2 - 0.2, D / 2, st);
   // gente: atendentes e segurança sempre; clientes de pé ou, no assalto, agachados de mãos para cima
   const lit = (l, make) => { const from = l.solid.col.length; make(l); for (let i = from; i < l.solid.col.length; i += 3) for (let j = 0; j < 3; j++) l.solid.col[i + j] *= 0.95 * st.light[j] > 1 ? 1 : 0.95 * st.light[j]; };
-  lit(layer(b, 'all.staff'), (l) => { for (const x of TILLS) person(l, x, -4.3, '#23355c'); person(l, 8.2, 7.3, '#2b2a33', { cap: '#2b2a33' }); });
+  lit(layer(t, 'all.staff'), (l) => { for (const x of TILLS) person(l, x, -4.3, '#23355c'); person(l, 8.2, 7.3, '#2b2a33', { cap: '#2b2a33' }); });
   const clients = [[0, 3, '#c4332b'], [0.3, 4.6, '#3f6b55'], [-0.2, 6.2, '#e5a92d'], [-7.9, 4.6, '#6b4fa3'], [5, 5.6, '#efe4cc']];
-  lit(layer(b, 'all.calm'), (l) => { for (const [x, z, c] of clients) person(l, x, z, c); });
-  lit(layer(b, 'all.scared'), (l) => { for (const [x, z, c] of clients) person(l, x < -2 ? x : x + (x > 2 ? 0 : 3.4), z, c, { down: true }); });
+  lit(layer(t, 'all.calm'), (l) => { for (const [x, z, c] of clients) person(l, x, z, c); });
+  lit(layer(t, 'all.scared'), (l) => { for (const [x, z, c] of clients) person(l, x < -2 ? x : x + (x > 2 ? 0 : 3.4), z, c, { down: true }); });
+  });
 }

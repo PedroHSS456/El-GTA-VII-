@@ -39,6 +39,7 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
   `Array.at` e `Object.hasOwn` só funcionam pelos polyfills do `index.html`.
 - Faces viradas para dentro deixam o modelo "do avesso" (use `face()` do `kit.js` ou `b.shape()`).
 - Desempenho importa: peças repetidas são instanciadas; detalhe só perto (`NEAR` em `world.js`, `b.fine()`).
+- **Memória (travou o jogo na abertura em 31/12):** interiores só perto (`b.later` + `world.interiors`), abrir com 1 bloco de raio e não segurar listas do Builder. Medir o heap antes de publicar coisa pesada.
 - Opção de gráfico nova: níveis Não/Baixo/Médio/Alto, padrão Médio.
 - Testar com `node tools/teste.js` (tem que dar `ERROS []`) e olhar os prints.
   No navegador não dá para medir FPS do celular, nem ouvir o som: diga isso a ele, não invente.
