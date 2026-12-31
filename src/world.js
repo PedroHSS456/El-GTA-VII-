@@ -634,6 +634,8 @@ export class World {
   // a caixa (retângulo no chão + altura do topo) está toda atrás de prédios?
   hidden(x0, z0, x1, top, z1) {
     if (this.inRoom) { // só passa o que está à frente da fachada e no leque que ela deixa ver
+      const [rx0, rz0, rx1, rz1] = this.inRoom; // móveis e gente da própria sala ficam atrás da fachada: nunca somem
+      if (x1 > rx0 && x0 < rx1 && z1 > rz0 && z0 < rz1) return false;
       const [, , , , ax, az, bx, bz, nx, nz] = this.inRoom, e = this.eye;
       const all = (f) => f(x0, z0) && f(x1, z0) && f(x0, z1) && f(x1, z1);
       if (all((px, pz) => (px - ax) * nx + (pz - az) * nz < -0.5)) return true;

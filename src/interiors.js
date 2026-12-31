@@ -33,7 +33,7 @@ function layer(b, key) {
   c.solid = l.solid; c.sign = l.sign; return c;
 }
 // ---------- formas ----------
-const ball = (b, x, y, z, r, color, sx = 1, sy = 1, sz = 1, glow) => { const g = new THREE.IcosahedronGeometry(r, r > 0.11 ? 1 : 0); g.scale(sx, sy, sz); g.translate(x, y, z); b.shape(g, color, { glow }); };
+const ball = (b, x, y, z, r, color, sx = 1, sy = 1, sz = 1, glow) => { const g = new THREE.IcosahedronGeometry(r, r > 0.11 && sy > 0.7 ? 1 : 0); g.scale(sx, sy, sz); g.translate(x, y, z); b.shape(g, color, { glow }); };
 const tube = (b, x, y, z, r0, r1, h, color, n = 10, rz = 0, rx = 0) => { const g = new THREE.CylinderGeometry(r1, r0, h, Math.max(4, Math.min(n, Math.ceil(Math.max(r0, r1) * 25) + 4)), 1, Math.max(r0, r1) < 0.045); if (!rz && !rx && g.groups.length > 2) g.setIndex(Array.from(g.index.array.slice(0, g.groups[2].start))); g.translate(0, h / 2, 0); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); g.translate(x, y, z); b.shape(g, color); };
 const bottle = (b, x, y, z, color, s = 1) => { tube(b, x, y, z, 0.045 * s, 0.045 * s, 0.17 * s, color, 5); tube(b, x, y + 0.17 * s, z, 0.045 * s, 0.014 * s, 0.11 * s, color, 5); };
 const bowl = (b, x, y, z) => { tube(b, x, y, z, 0.07, 0.15, 0.1, '#c4332b', 12); tube(b, x, y + 0.092, z, 0.135, 0.135, 0.012, '#d98a2b', 12); ball(b, x - 0.04, y + 0.11, z, 0.04, '#fdfbf2', 1, 0.5); ball(b, x - 0.04, y + 0.128, z, 0.017, '#f2a21d'); b.box(x + 0.05, y + 0.1, z - 0.03, 0.05, 0.08, 0.008, '#1d3b30'); b.box(x, y + 0.13, z + 0.11, 0.3, 0.012, 0.016, WOOD2); };

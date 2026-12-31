@@ -3,7 +3,7 @@
 Antes de começar: `git pull --rebase`, leia o `CLAUDE.md` e marque aqui o que vai fazer (quem e quando).
 
 ## Em andamento
-(Claude do chat, 31/12 14h50) Coisas sumindo dentro das lojas e menos triângulos: `world.js`, `interiors.js`, `builder.js`.
+Nada.
  Etapas 2 e 3 publicadas em 31/12; a Etapa 4 (história) espera o comando do Pedro.
 
 ## Próximas etapas (só quando o Pedro mandar)
@@ -16,6 +16,7 @@ FPS, som, controle físico e as 25 missões jogadas de verdade (o teste automát
 Armas de fogo. Salvar no meio da missão. Interior de galpões.
 
 ## Feito
+- 31/12: coisas da loja não somem mais de dentro dela (`hidden`, caso `inRoom`); bolas achatadas e plantas com menos triângulos.
 - (Claude, 31/12) Menos triângulos: box/cyl só com faces visíveis, fachada com pilar e peitoril unidos, sala com grade menor; de dentro da loja o que está atrás das paredes some (`world.inRoom`, dentro do `horizon`).
 - 31/12: nível "Automático" na otimização (`LADDER` em `optimizer.js`).
 - 31/12: interior do banco, casas de porta aberta, normal/roughness map mais visíveis (fachada usa roughness com PBR), detalhes de parede e rua.
