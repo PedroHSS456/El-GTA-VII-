@@ -265,15 +265,17 @@ export class World {
 
     const group = new THREE.Group(), o = this.opts;
     const put = (buf, mat, opt = {}) => {
+      const big = opt.far ? buf.farFirst() : 0;
       const m = buf.mesh(mat, o.quant, opt.ao && o.bake);
       if (!m) return null;
+      if (opt.far) m.userData.big = big;
       m.frustumCulled = o.frustum; m.castShadow = !!opt.cast; m.receiveShadow = !!opt.receive; group.add(m);
       return m;
     };
-    const lit = [put(g.solid, this.solid, { receive: true }), put(b.solid, this.solid, { cast: true, receive: true, ao: true })].filter(Boolean);
+    const lit = [put(g.solid, this.solid, { receive: true, far: true }), put(b.solid, this.solid, { cast: true, receive: true, ao: true, far: true })].filter(Boolean);
     const detail = put(b.detail, this.solid, { receive: true });
     if (detail) lit.push(detail);
-    const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true })).filter(Boolean);
+    const facades = b.facades.map((f) => put(f, this.facade, { cast: true, receive: true, ao: true, far: true })).filter(Boolean);
     const small = [put(b.glow, this.glow), put(g.glow, this.glow), put(b.sign, this.sign)].filter(Boolean), paint = put(g.paint, this.paint, { receive: true });
     const wet = put(b.water, this.water);
     const natural = kind === 'fora';
@@ -563,7 +565,7 @@ export class World {
       let near = true, mid = true;
       if (lit.length) {
         const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
-        if (lod) near = d < 34 * k;
+        if (lod) near = d < 27 * k;
         mid = d < Math.min(reach, lod ? 70 * k : 1e9);
       }
       if (detail) detail.visible = near;
@@ -582,7 +584,8 @@ export class World {
         if (paint) paint.visible = !lod || d < 55 * k;
       }
       const m = mid ? this.solid : this.lambert;
-      for (const mesh of lit) mesh.material = m;
+      const simple = lod && far > 12 * k; // bloco distante: sem as peças miúdas
+      for (const mesh of lit) { mesh.material = m; if (mesh.userData.big !== undefined) mesh.geometry.setDrawRange(0, simple ? mesh.userData.big : Infinity); }
       for (const mesh of c.group.children) { mesh.userData.on = mesh.visible; if (mesh.userData.hidden) mesh.visible = false; }
     }
   }

@@ -66,6 +66,27 @@ export class Buffer {
     for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(nx, ny, nz); this.col.push(k[0], k[1], k[2]); this.layer.push(LAYER_OF.get(color) || 0); }
   }
   quad(a, b, c, d, color) { this.tri(a, b, c, color); this.tri(a, c, d, color); }
+  // LOD sem malha extra: triângulos miúdos (frisos, grades, caixilhos) vão para o fim da lista.
+  // Longe, o desenho para antes deles. Devolve quantos vértices são "grandes".
+  farFirst() {
+    const P = this.pos, n = P.length / 3, big = [], tiny = [];
+    for (let i = 0; i < n; i += 3) {
+      const a = i * 3, ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+      const area2 = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+      const edge = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(vx - ux, vy - uy, vz - uz));
+      (area2 < 0.16 || area2 / edge < 0.11 ? tiny : big).push(i);
+    }
+    const order = big.concat(tiny);
+    for (const [key, size] of [['pos', 3], ['nor', 3], ['col', 3], ['uv', 2], ['layer', 1]]) {
+      const src = this[key];
+      if (src.length !== n * size) continue;
+      const out = new Array(src.length);
+      let w = 0;
+      for (const i of order) for (let j = i * size, e = j + 3 * size; j < e; j++) out[w++] = src[j];
+      this[key] = out;
+    }
+    return big.length * 3;
+  }
   // quant: normais e cores em 1 byte (mesh quantization). ao: escurece o pé das paredes (light baking)
   mesh(material, quant, ao) { const g = this.geometry(quant, ao); return g && new THREE.Mesh(g, material); }
   geometry(quant, ao) {
