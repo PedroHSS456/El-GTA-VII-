@@ -3,7 +3,8 @@
 Antes de começar: `git pull --rebase`, leia o `CLAUDE.md` e marque aqui o que vai fazer (quem e quando).
 
 ## Em andamento
-Nada. Etapas 2 e 3 publicadas em 31/12; a Etapa 4 (história) espera o comando do Pedro.
+(Claude do chat, 31/12 14h50) Coisas sumindo dentro das lojas e menos triângulos: `world.js`, `interiors.js`, `builder.js`.
+ Etapas 2 e 3 publicadas em 31/12; a Etapa 4 (história) espera o comando do Pedro.
 
 ## Próximas etapas (só quando o Pedro mandar)
 **Etapa 4:** continuar a história, com o que sobrar (galpões ainda sem interior; trechos `// GALPÃO` do `story.js`).
