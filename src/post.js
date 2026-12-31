@@ -118,6 +118,11 @@ export class Post {
       sunColor: { value: new THREE.Color() }, shadowTint: { value: new THREE.Color() }, lightTint: { value: new THREE.Color() },
       grade: { value: 1 }, wide: { value: 1 }, taps: { value: 6 }, px: { value: new THREE.Vector2() }, motion: { value: new THREE.Vector2() }, fxaa: { value: 0 }, bloom: { value: 1 }, shaft: { value: 0 }, sat: { value: 1 }, time: { value: 0 }, aoMap: { value: null }, aoStrength: { value: 0 },
     });
+    // caminho curto: com os efeitos desligados, só ajusta a cor (um acesso à textura por pixel)
+    this.lite = pass(`uniform sampler2D map;
+      void main(){ vec3 x = texture2D(map, vUv).rgb * 1.12;
+        x = clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.);
+        gl_FragColor = vec4(pow(x, vec3(1. / 2.2)), 1.); }`, { map: { value: this.main.texture } });
     this.tmp = new THREE.Vector3(); this.size = new THREE.Vector2();
   }
 
@@ -158,6 +163,7 @@ export class Post {
     const aoTexture = this.ssao.render(this.main.depthTexture, camera);
     this.final.uniforms.aoMap.value = aoTexture || this.main.texture;
     this.final.uniforms.aoStrength.value = aoTexture ? 0.72 : 0;
+    if (!aoTexture && !fx.temporal && !fx.bloom && !fx.rays && !fx.grading && !fx.blur && fx.aa !== 1) { this.historyValid = false; this.draw(this.lite, null); return; }
     if (fx.temporal) {
       camera.updateMatrixWorld(true);
       this.currentViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

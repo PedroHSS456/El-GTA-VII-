@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import { horizontal, vertical, JP } from './signs.js';
+import { room } from './interiors.js';
 import { streetDetail, zakkyo, konbini, koban, mansion, parking, bicycle } from './tokyo.js';
 
 const MAP = `
@@ -131,17 +132,13 @@ const lantern = (b, x, y, z) => { b.cyl(x, y, z, 0.12, 0.2, 0.14, DARK, 10); b.c
 // casa japonesa estreita: dois andares, telhado de telhas escuras, sacada com roupa e muro de blocos
 function jpHouse(b, r, w, d) {
   const color = r.pick(['#efece4', '#e6e1d8', '#d7d5cf', '#e8dcc4', '#b7c4c2', '#c9b79c']), tile = r.pick(['#3d4a5c', '#44484f', '#34404c']), wood = r.pick(['#6e4b37', '#4c3a30', '#8a6a4c']);
-  b.box(0, 0, 0, w, 5.6, d, color); b.collide(0, 0, 0, w, 5.6, d);
+  b.box(0, 2.7, 0, w, 2.9, d, color, { bottom: true }); b.collide(0, 2.7, 0, w, 2.9, d);
+  room(b, r, { w, d, H: 2.7, color, kind: 'home', dx: -w / 4 });
   b.box(0, 2.7, d / 2 + 0.45, w + 0.3, 0.14, 1.1, tile, { bottom: true }); b.box(0, 2.84, d / 2 + 0.2, w + 0.1, 0.12, 0.6, tile); // beiral do térreo
   b.roof(0, 5.6, 0, w + 0.8, 1.3, d + 1, tile, color);
   const n = b.fine();
   for (let i = 1; i < 7; i++) for (const s of [-1, 1]) n.box(0, 5.6 + 1.3 * (1 - i / 7), s * (d / 2 + 0.5) * (i / 7), w + 0.82, 0.05, 0.08, tile);
   b.box(0, 6.86, 0, w + 0.9, 0.16, 0.3, DARK);
-  // porta de correr e janela com grade de madeira
-  b.box(-w / 4, 0, d / 2 + 0.03, 1.5, 2.3, 0.06, wood); for (const x of [-0.36, 0.36]) b.box(-w / 4 + x, 0.9, d / 2 + 0.07, 0.6, 1.2, 0.02, '#aee0f2');
-  for (let i = -3; i <= 3; i++) n.box(-w / 4 + i * 0.2, 0.9, d / 2 + 0.09, 0.03, 1.2, 0.02, wood);
-  b.box(w / 4, 0.95, d / 2 + 0.03, w / 2 - 0.7, 1.25, 0.06, r.chance(0.4) ? '#ffcf8a' : '#45627a', r.chance(0.3) ? { glow: true } : {});
-  for (let x = w / 4 - (w / 2 - 0.9) / 2; x <= w / 4 + (w / 2 - 0.9) / 2; x += 0.16) n.box(x, 0.9, d / 2 + 0.12, 0.045, 1.35, 0.05, wood);
   // janelas de cima e sacada com varal
   for (const x of [-w / 4, w / 4]) { b.box(x, 3.6, d / 2 + 0.02, 1.4, 1.1, 0.04, '#45627a'); n.box(x, 3.6, d / 2 + 0.06, 0.05, 1.1, 0.04, WHITE); n.box(x, 4.7, d / 2 + 0.1, 1.55, 0.09, 0.16, wood); n.box(x, 3.52, d / 2 + 0.1, 1.55, 0.09, 0.16, wood); }
   b.box(0, 3.0, d / 2 + 0.5, w - 0.3, 0.1, 1, '#9aa3a8', { bottom: true }); b.box(0, 3.95, d / 2 + 0.96, w - 0.3, 0.07, 0.07, '#9aa3a8'); b.box(0, 3.1, d / 2 + 0.96, w - 0.3, 0.45, 0.05, color);
@@ -163,9 +160,8 @@ export function nihon(a, r) {
 export function galeria(a, r) {
   for (const [z, dir] of [[12, 0], [36, 2]]) for (let i = 0; i < 4; i++) {
     const s = a.at(11.6 + i * 8.3, z, dir), c = r.pick([TRIM, '#e8dcc4', '#c9b79c', '#b7c4c2', '#d8b4a0']), cloth = r.pick(['#3d6fb4', '#c4332b', '#2f3440', '#3f8f6b']);
-    s.box(0, 0, 0, 7.9, 6.2, 8, c); s.collide(0, 0, 0, 7.9, 6.2, 8);
-    s.box(0, 0, 4.03, 6.8, 2.7, 0.06, '#45627a'); s.box(0, 0.2, 4.07, 2, 2.2, 0.03, '#ffcf8a', { glow: true });
-    for (const x of [-3.4, -1.1, 1.1, 3.4]) s.box(x, 0, 4.12, 0.14, 2.8, 0.14, WOOD);
+    s.box(0, 2.75, 0, 7.9, 3.45, 8, c, { bottom: true }); s.collide(0, 2.75, 0, 7.9, 3.45, 8);
+    room(s, r, { w: 7.9, d: 8, H: 2.75, color: c, dx: 0, kind: r.pick(['ramen', 'izakaya', 'cafe', 'books', 'clothes', 'pharmacy']) });
     s.box(0, 2.85, 4.55, 7.4, 0.16, 1.2, r.pick(['#44484f', '#3d4a5c', '#7a4b3a']), { bottom: true });
     s.plate(0, 3.1, 4.08, 5, 0.85, JP.shop(r.int(0, 7)));
     const n = s.fine();
@@ -191,8 +187,8 @@ export function shibuya(a, r) {
 export function kabukicho(a, r) {
   for (const [z, dir] of [[13.5, 0], [34.5, 2]]) for (let i = 0; i < 5; i++) {
     const s = a.at(11.4 + i * 6.7, z, dir), h = r.range(9, 17), c = r.pick(['#3b4048', '#4c4742', '#5c6b73', '#d7d5cf', '#8d7b6c']);
-    s.box(0, 0, 0, 6.5, h, 11, c); s.collide(0, 0, 0, 6.5, h, 11);
-    s.box(0, 0.2, 5.52, 3.4, 2.4, 0.05, r.pick(['#ffcf8a', '#ff8ad8', '#8fe8ff']), { glow: true });
+    s.box(0, 2.8, 0, 6.5, h - 2.8, 11, c, { bottom: true }); s.collide(0, 2.8, 0, 6.5, h - 2.8, 11);
+    room(s, r, { w: 6.5, d: 11, H: 2.8, color: c, kind: r.pick(['bar', 'bar', 'izakaya', 'ramen', 'arcade']) });
     s.box(0, 2.8, 5.9, 6.2, 0.14, 0.9, r.pick([RED, '#3d6fb4', DARK]), { bottom: true }); s.plate(0, 2.95, 5.55, 5.4, 0.9, JP.shop(r.int(0, 7)));
     const n = s.fine();
     for (let y = 4.4; y < h - 1.4; y += 2.2) { s.box(-1.2, y, 5.52, 2.6, 1.3, 0.04, r.chance(0.55) ? '#ffcf8a' : '#45627a', r.chance(0.4) ? { glow: true } : {}); n.box(-1.2, y, 5.57, 0.06, 1.3, 0.03, DARK); n.box(1.6, y - 0.3, 5.75, 0.9, 0.6, 0.45, '#c8c6c0'); }

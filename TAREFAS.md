@@ -1,64 +1,30 @@
 # Tarefas
 
-## PLANO (pedido do Pedro, 30/12 14h30) — se o limite acabar, a outra IA continua daqui
+Antes de começar: `git pull --rebase`, leia o `CLAUDE.md` e marque aqui o que vai fazer (quem e quando).
 
-**Etapa 1 — em andamento (Claude).** Publicar o APK e ESPERAR o comando dele.
-1. Otimização que funcione de verdade: occlusion culling (o que está atrás do prédio que se olha some), medir custo por quadro mesmo com os efeitos desligados.
-2. "Travar FPS": quando ligado, o jogo roda exatamente naquele número (ritmo de quadros estável).
-3. Trabalho local não enviado que entra junto: interiores das lojas (`src/interiors.js`, `src/shopart.js`, malhas em `world.js`).
+## Em andamento
+Nada. A Etapa 1 foi publicada em 30/12 à noite; esperando o comando do Pedro.
 
-Feito (Claude do chat): itens 1 (peças escondidas + medidor no "Mostrar FPS") e 2 (resolução dinâmica respeita a trava). Falta testar no aparelho e o item 3.
+## Próximas etapas (só quando o Pedro mandar, nesta ordem)
+1. **Etapa 2:** interior das casas (algumas de porta aberta, dá para entrar) e do **banco** (missão de assalto).
+   Casas e lojas usam `room()` de `src/interiors.js`. Para o assalto, ver o fim do `HISTORIA.md` (trechos `// BANCO` e `// GALPÃO`).
+   Publicar o APK e esperar.
+2. **Etapa 3:** normal map e roughness map visíveis; olhar fotos de Tóquio e pôr detalhes finos nos modelos,
+   com imperfeições leves (cidade sem cara de velha).
+3. **Etapa 4:** continuar a história, com o que sobrar.
 
-**Etapa 2 — só quando ele mandar.** Interior das casas (algumas de porta aberta, dá para entrar) e interior do banco (vai ter missão de assalto). Publicar APK.
+## Nunca testado em aparelho
+FPS, som, controle físico e as 25 missões jogadas de verdade (o teste automático só força os passos).
 
-**Etapa 3 — só quando ele mandar.** Normal map e roughness map visíveis; olhar fotos de Tóquio e colocar detalhes finos nos modelos, com imperfeições leves (cidade sem cara de velha).
+## Ainda não existe
+Armas de fogo. Salvar no meio da missão. Interior de galpões.
 
-**Etapa 4 — só quando ele mandar.** Continuar a história que as outras IAs estão montando, com o que sobrar.
+## Feito
+- 30/12: interiores das lojas e térreos com horário; oclusão por horizonte; trava de FPS; SSAO desligado por padrão.
+- 30/12: história "Dinheiro Sujo" (25 missões, 3 finais), roubo de carro, perseguição, briga, senha.
+- 30/12: medidor no "Mostrar FPS", resolução dinâmica respeita a trava, chave mestre do otimizador.
+- 30/12: Tóquio em mapa fixo, PBR, bloom consertado, prédios e casas refeitos, dia de 1h30.
+- 29/12: terceira pessoa, interações nos botões da tela, erosão, SSAO, partículas.
 
-## Feito (Claude do chat, 30/12 19h): história "Dinheiro Sujo" no jogo (25 missões, 3 finais)
-Falta: interior do banco e galpões (ver o fim do `HISTORIA.md`) e jogar tudo no celular (teste automático só força os passos).
-Interior do banco: outro Claude (pedido do Pedro). Terceira pessoa e botões já entraram (commits de 29/12 17h).
-
-## Feito (ChatGPT, 30/12): Master Switch do otimizador e controle independente de frustum culling. A chave mestre restaura a configuração-base; os níveis existentes foram preservados.
-
-## Feito (Claude, 30/12): otimização forte, Tóquio mais detalhada, menos desgaste
-
-## Feito (Claude, 30/12): Tóquio, mapa fixo, PBR consertado
-NÃO mexer em world.js, kit.js, signs.js, story.js nem no terreno/erosão até sair daqui.
-
-Lista do Pedro (30/12 00h), nesta ordem:
-- [x] consertar erros, conflitos entre as IAs e coisas sem sentido (bloom, sistema de materiais duplicado)
-- [x] otimização pesada (falta medir FPS no celular)
-- [x] texturas PBR com detalhe grande (rachaduras, remendos, manchas, variação de cor, imperfeições)
-- [x] o jogo se passa em Tóquio, com os lugares mais bonitos (ver mais fotos)
-
-## Feito, falta publicar o APK (Claude, 29/12): modelos detalhados e dia de 1h30
-
-## Ver depois (achado pelo Claude, não corrigir ainda)
-- `post.js`: o passe `bright` usa `aoMap`/`aoStrength` sem declarar; o shader não compila (bloom não funciona).
-
-## Em andamento (ChatGPT, 29/12): erosão hidráulica procedural CPU com geração determinística, sediment/flow maps e integração de relevo natural no world.js. Implementação adaptada para WebGL1/Chrome 85 e orçamento de celular; sem gerar 1024² × 100 mil iterações no boot.
-
-## Em andamento (ChatGPT, 29/12): SSAO screen-space compatível com WebGL1/Chrome 85. Implementação integrada ao pós-processamento existente, com qualidade e controles; sem temporal fake ou APIs WebGL2.
-
-## Feito (ChatGPT, 29/12): criado src/material-system.js independente de pbr.js, com 22 presets, cache de texturas, fallback, materiais Standard/Physical e controles globais de wetness/emissive; inicializado no main.js e atualizado no loop. Os presets ainda não foram atribuídos aos meshes: kit.js, props.js e world.js continuam bloqueados e não foram alterados.
-
-## Feito (ChatGPT, 29/12): arquivos antes bloqueados liberados pelo dono. Integração PBR aplicada aos pools instanciados de veículos e props, preservando cores por instância e mantendo o toggle gráfico PBR funcional. Presets são criados pelo material-system.js e atualizados com chuva/emissive. kit.js e props.js declaram os tipos de preset; world.js aplica e restaura materiais-base nas reconstruções. post.js e pbr.js foram revisados e preservados, sem substituição desnecessária. Build Android v0.1.54 concluído.
-
-## Pendente (pedido em 29/12)
-1. **Modo terceira pessoa** (como no GTA): mostrar o Léo (`person(LOOKS.L)` de `people.js`), câmera atrás, sem atravessar parede, também dirigindo. Sugestão: R3 alterna 1ª/3ª pessoa e opção no menu.
-2. **Interações só nos botões que já estão na tela**, nenhum botão novo:
-   - remover botão prompt e mostrar apenas texto de ação;
-   - nas cenas, A avança e B pula, com controles visíveis;
-   - nas janelas de loja/escolha, navegar com analógico + A/B também no toque.
-3. Ele disse "cadê o resto tudo que eu pedi" sem dizer o quê: **perguntar a ele**, não adivinhar.
-
-## Ainda não existe / não confirmado
-- Armas e combate. Salvar no meio da missão (hoje ela recomeça).
-- FPS no celular depois dos modelos novos, som e controle físico: nunca testados em aparelho.
-  Se pesar, reduzir o `NEAR` do `world.js` conforme o ajuste "Level of detail".
-
-## Feito (resumo)
-Menu e HUD, controles ajustáveis, história com 12 missões, carros/polícia/empregos/assaltos, NPCs,
-dia e noite, horário real, chuva com poças e reflexo, gráficos em níveis e otimizações no menu,
-intro com logos, som ambiente e trilha, modelos detalhados. Última versão: v0.1.19.
+## Sobras (não apagar sem o Pedro pedir)
+`src/material-system.js` não é importado por ninguém.

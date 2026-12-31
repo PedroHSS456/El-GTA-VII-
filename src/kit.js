@@ -1,3 +1,4 @@
+import { room } from './interiors.js';
 import * as THREE from 'three';
 // Peças da cidade: peças repetidas (instanciadas) e prédios modulares. A frente olha para +z.
 import { Builder, finish } from './builder.js';
@@ -208,19 +209,20 @@ const faces = (b, w, d, fn) => [0, 1, 2, 3].forEach((dir) => fn(b.at(0, 0, dir),
 
 // térreo: loja recuada atrás de colunas, vitrines com caixilho e toldo listrado
 function shopFront(b, r, w, d, color) {
-  b.box(0, 0, 0, w - 1, 3.8, d - 1, color);
+  room(b, r, { w: w - 1, d: d - 1, H: 3.8, color, kind: r.pick(['lobby', 'lobby', 'office', 'cafe', 'clothes', 'books', 'pharmacy', 'ramen', 'bar']) });
   const awning = r.pick(PAINT);
   faces(b, w, d, (f, len, half, dir) => {
     const cols = Math.max(2, Math.round(len / 3.4)), step = len / cols, z = half - 0.5;
-    for (let i = 0; i <= cols; i++) { const x = -len / 2 + 0.2 + (i / cols) * (len - 0.4); f.box(x, 0, half - 0.2, 0.4, 3.8, 0.4, TRIM); f.box(x, 0, half - 0.2, 0.52, 0.55, 0.52, STONE); f.box(x, 3.45, half - 0.2, 0.54, 0.16, 0.54, TRIM); }
+    for (let i = 0; i <= cols; i++) { if (dir === 0 && i > 0 && i < cols) continue; const x = -len / 2 + 0.2 + (i / cols) * (len - 0.4); f.box(x, 0, half - 0.2, 0.4, 3.8, 0.4, TRIM); f.box(x, 0, half - 0.2, 0.52, 0.55, 0.52, STONE); f.box(x, 3.45, half - 0.2, 0.54, 0.16, 0.54, TRIM); }
     for (let i = 0; i < cols; i++) {
       const x = -len / 2 + (i + 0.5) * step, door = dir === 0 && i === Math.floor(cols / 2);
-      pane(f, x, door ? 0.05 : 0.55, z + 0.02, step - 0.6, door ? 2.95 : 2.45, GLASS);
-      if (!door) f.box(x, 0, z + 0.06, step - 0.5, 0.55, 0.12, STONE);
+      if (dir !== 0) pane(f, x, door ? 0.05 : 0.55, z + 0.02, step - 0.6, door ? 2.95 : 2.45, GLASS);
+      if (dir !== 0) {
+      f.box(x, 0, z + 0.06, step - 0.5, 0.55, 0.12, STONE);
       f.box(x, 3.0, z + 0.07, step - 0.45, 0.12, 0.14, DARK);
       const n = f.fine();
       for (const dx of door ? [-0.02] : [-(step - 0.6) / 4, (step - 0.6) / 4]) n.box(x + dx, 0.55, z + 0.06, 0.07, 2.45, 0.08, DARK);
-      if (door) for (const dx of [-0.16, 0.16]) n.box(x + dx, 1.1, z + 0.11, 0.05, 0.6, 0.06, '#d8c27a');
+      }
       if (dir === 0 || (i + dir) % 3 === 0) { // toldo inclinado, listrado
         const stripes = 8, sw = (step - 0.5) / stripes;
         for (let k = 0; k < stripes; k++) {
@@ -237,7 +239,6 @@ function shopFront(b, r, w, d, color) {
 export function tower(b, r, w, d, floors, style, color, cell) {
   const fh = 3.2, neon = r.pick(NEON);
   shopFront(b, r, w, d, color);
-  b.collide(0, 0, 0, w, 4, d);
   let y = 4.22, cw = w, cd = d;
   const wall = style === 'glass' ? '#c8c6c0' : color, glassy = style === 'glass';
   for (let f = 0; f < floors; f++) {

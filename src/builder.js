@@ -54,7 +54,7 @@ export function finish(buf, crease = 48) {
   }
 }
 
-class Buffer {
+export class Buffer {
   pos = []; nor = []; col = []; uv = []; layer = [];
   vert(p, n, k, t) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(k[0], k[1], k[2]); if (t) this.uv.push(t[0], t[1]); }
   tri(a, b, c, color) {
@@ -89,7 +89,7 @@ class Buffer {
 
 // Um Builder é um pedaço do mundo. `at()` cria um sub-sistema girado em 90° (dir 0..3).
 export class Builder {
-  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.detail = new Buffer(); this.facades = [new Buffer(), new Buffer(), new Buffer(), new Buffer()]; this.items = []; this.colliders = []; this.occluders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
+  constructor() { this.solid = new Buffer(); this.glow = new Buffer(); this.sign = new Buffer(); this.paint = new Buffer(); this.beams = new Buffer(); this.detail = new Buffer(); this.facades = [new Buffer(), new Buffer(), new Buffer(), new Buffer()]; this.layers = {}; this.items = []; this.colliders = []; this.occluders = []; this.ox = 0; this.oz = 0; this.dir = 0; }
   fine() { const b = Object.create(this); b.solid = this.detail; return b; }
   at(x, z, dir = 0) {
     const b = Object.create(this);

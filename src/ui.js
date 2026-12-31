@@ -164,7 +164,7 @@ export class UI {
       lv('Sombras', 'shadows', 'sombras suaves do sol');
       lv('Brilho das luzes', 'bloom', 'bloom em neon e janelas');
       lv('Cor de cinema', 'grading', 'color grading');
-      this.choice('Oclusão ambiente (SSAO)', [['off', 'Desligado'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']], () => s.ssao || 'medium', (v) => { s.ssao = v; this.app.applySettings(); });
+      this.choice('Oclusão ambiente (SSAO)', [['off', 'Desligado'], ['low', 'Baixo'], ['medium', 'Médio'], ['high', 'Alto']], () => s.ssao || 'off', (v) => { s.ssao = v; this.app.applySettings(); });
       help(this.slider('Intensidade SSAO', 0, 2.5, 0.1, () => s.ssaoIntensity ?? 1, (v) => { s.ssaoIntensity = v; this.app.post.setSSAOIntensity(v); }), 'escurece cantos e contatos entre objetos' );
       help(this.slider('Raio SSAO', 1, 8, 0.5, () => s.ssaoRadius ?? 3, (v) => { s.ssaoRadius = v; this.app.post.setSSAORadius(v); }), 'alcance da oclusão em pixels');
       this.button(this.more ? 'Ocultar opções avançadas' : 'Opções avançadas', () => { this.more = !this.more; this.render(false); });

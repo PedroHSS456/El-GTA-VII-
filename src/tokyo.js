@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { JP } from './signs.js';
+import { room } from './interiors.js';
 
 const WHITE = '#f4f4f2', LINE = '#e6e1d8', DARK = '#2b2a33', GLASS = '#45627a', WARM = '#ffcf8a', METAL = '#9aa3a8', ORANGE = '#d8794f';
 
@@ -83,12 +84,11 @@ const TILE = ['#efece4', '#d7d5cf', '#c9b79c', '#8d7b6c', '#b7c4c2', '#e8dcc4', 
 // zakkyo: um comércio por andar, placas empilhadas, telhado cheio de coisas
 export function zakkyo(b, r, w, d, floors) {
   const color = r.pick(TILE), fh = 3, h = 3.3 + (floors - 1) * fh, z = d / 2;
-  b.box(0, 0, 0, w, h, d, color); b.collide(0, 0, 0, w, h, d);
+  b.box(0, 3.2, 0, w, h - 3.2, d, color, { bottom: true }); b.collide(0, 3.2, 0, w, h - 3.2, d);
+  room(b, r, { w, d, H: 3.2, color, kind: r.pick(['ramen', 'ramen', 'izakaya', 'bar', 'cafe', 'books', 'clothes', 'pharmacy', 'arcade', 'office']) });
   const n = b.fine();
-  b.box(-0.5, 0.2, z + 0.02, w - 2.2, 2.3, 0.04, r.chance(0.6) ? WARM : GLASS, { glow: r.chance(0.6) });
   b.box(0, 2.6, z + 0.4, w - 0.1, 0.12, 0.8, r.pick(['#c4332b', '#23355c', '#3f6b55', DARK]), { bottom: true });
   b.plate(-0.5, 2.75, z + 0.05, w - 2.2, 0.55, JP.shop(r.int(0, 7)));
-  for (let x = -w / 2 + 0.7; x < w / 2 - 1.4; x += 0.9) n.box(x, 0.2, z + 0.06, 0.05, 2.3, 0.03, DARK);
   for (let f = 1; f < floors; f++) {
     const y = 3.3 + (f - 1) * fh, lit = r.chance(0.45);
     b.box(-0.55, y + 0.85, z + 0.03, w - 1.7, 1.55, 0.05, lit ? WARM : GLASS, lit ? { glow: true } : {});
@@ -109,12 +109,9 @@ export function zakkyo(b, r, w, d, floors) {
 }
 // loja de conveniência 24h (marca inventada)
 export function konbini(b, r, w, d) {
-  b.box(0, 0, 0, w, 3.6, d, WHITE); b.collide(0, 0, 0, w, 3.6, d);
-  const z = d / 2;
-  b.box(0, 0.25, z + 0.02, w - 0.5, 2.35, 0.04, '#e8f4ff', { glow: true });
-  for (let x = -w / 2 + 0.3; x <= w / 2 - 0.2; x += (w - 0.6) / 6) b.box(x, 0.2, z + 0.07, 0.07, 2.5, 0.04, METAL);
-  const n = b.fine();
-  for (let y = 0.7; y < 2.2; y += 0.5) for (let x = -w / 2 + 0.8; x < w / 2 - 0.6; x += 0.45) n.box(x, y, z + 0.05, 0.3, 0.24, 0.02, r.pick(['#c4332b', '#e5b25d', '#3f8f6b', '#4a7a96', '#8a5a3c']));
+  b.box(0, 2.75, 0, w, 0.85, d, WHITE, { bottom: true }); b.collide(0, 2.75, 0, w, 0.85, d);
+  room(b, r, { w, d, H: 2.75, color: WHITE, kind: 'konbini' });
+  const z = d / 2, n = b.fine();
   ['#3f8f6b', '#f4f4f2', '#ff6a4a'].forEach((c, i) => b.box(0, 2.75 + i * 0.14, z + 0.09, w + 0.02, 0.14, 0.14, c, { glow: true, bottom: true }));
   b.plate(0, 3.2, z + 0.12, 4.4, 0.75, JP.konbini);
   for (let i = 0; i < 3; i++) { n.box(w / 2 - 0.5 - i * 0.5, 0, z + 0.45, 0.42, 0.9, 0.42, ['#4a7a96', '#3f8f6b', '#c8c6c0'][i]); n.box(w / 2 - 0.5 - i * 0.5, 0.65, z + 0.67, 0.22, 0.12, 0.02, DARK); }
@@ -122,19 +119,19 @@ export function konbini(b, r, w, d) {
 }
 // posto policial de esquina
 export function koban(b) {
-  b.box(0, 0, 0, 4.2, 3.4, 3.6, '#d7d5cf', { solid: true }); b.box(0, 3.4, 0.2, 4.8, 0.3, 4.4, '#44484f', { bottom: true });
-  b.box(-0.9, 0.1, 1.82, 1.6, 2.3, 0.04, WARM, { glow: true }); b.box(1.1, 0.9, 1.82, 1.4, 1.3, 0.04, GLASS);
+  b.box(0, 2.6, 0, 4.2, 0.8, 3.6, '#d7d5cf', { bottom: true }); b.box(0, 3.4, 0.2, 4.8, 0.3, 4.4, '#44484f', { bottom: true });
+  room(b, { int: (a) => a, chance: () => false, pick: (l) => l[0], range: (a) => a }, { w: 4.2, d: 3.6, H: 2.6, color: '#d7d5cf', kind: 'police' });
   b.plate(0, 2.65, 1.84, 2.4, 0.6, JP.koban); b.cyl(0, 3.7, 1.6, 0.18, 0.18, 0.3, '#ff3b30', 10, { glow: true });
 }
 // mansion: apartamentos com sacada corrida, ar-condicionado e varal
 export function mansion(b, r, w, d, floors) {
   const color = r.pick(['#efece4', '#d8b4a0', '#c9b79c', '#b7c4c2', '#a86b50', '#e6e1d8']), h = floors * 2.9, z = d / 2;
-  b.box(0, 0, 0, w, h, d, color); b.collide(0, 0, 0, w, h + 0.4, d);
+  b.box(0, 2.9, 0, w, h - 2.9, d, color, { bottom: true }); b.collide(0, 2.9, 0, w, h - 2.5, d);
+  room(b, r, { w, d, H: 2.9, color, kind: 'lobby', dx: 0 });
   const n = b.fine();
-  for (let f = 0; f < floors; f++) {
+  for (let f = 1; f < floors; f++) {
     const y = f * 2.9;
     for (const x of [-w / 4, w / 4]) { const lit = r.chance(0.3); b.box(x, y + 0.2, z + 0.02, w / 2 - 1.1, 2.1, 0.04, lit ? WARM : GLASS, lit ? { glow: true } : {}); n.box(x, y + 0.2, z + 0.05, 0.06, 2.1, 0.03, METAL); }
-    if (!f) continue;
     b.box(0, y, z + 0.55, w, 0.14, 1.1, '#b4aea4', { bottom: true }); b.box(0, y + 0.14, z + 1.06, w, 0.9, 0.09, color);
     n.box(0, y + 1.08, z + 1.06, w, 0.05, 0.11, METAL); n.box(0, y + 0.14, z + 0.55, 0.08, 2.7, 1.05, '#dfe2e4');
     for (const x of [-w / 2 + 0.7, w / 2 - 0.7]) n.box(x, y + 0.14, z + 0.45, 0.75, 0.55, 0.32, '#c8c6c0');

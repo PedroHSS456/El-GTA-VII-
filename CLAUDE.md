@@ -12,7 +12,7 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
 
 ## Trabalho em dupla
 1. `git pull --rebase` antes de começar e antes de cada push. Nunca `push --force`.
-2. Antes de uma tarefa, marque no `TAREFAS.md` "em andamento (quem/quando)" e suba com `[skip ci]`.
+2. Teste se o jogo abre (`node tools/teste.js`) antes de enviar. Antes de uma tarefa, marque no `TAREFAS.md` "em andamento (quem/quando)" e suba com `[skip ci]`.
 3. Commits pequenos, um assunto por commit. Se não terminar, escreva no `TAREFAS.md` onde parou.
 4. Arquivo ou commit que você não fez é do outro Claude: não apague nem reescreva sem entender.
 5. Ao terminar, atualize o `TAREFAS.md`. Mudou a arquitetura ou uma regra? Atualize este arquivo.
@@ -29,6 +29,8 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
 - `main.js` laço, ajustes, save · `ui.js` menus · `input.js` toque/controle/teclado
 - `game.js` missões, carros, polícia, empregos, interações, HUD · `story.js` história · `acao.js` roubo de carro, perseguição, briga, senha · `player.js` movimento
 - `world.js` mapa em blocos de 48 m, pooling, LOD · `kit.js` carros e construções · `props.js` objetos detalhados
+- `interiors.js` térreos ocos: `room()` com fachada, sala, móveis, atendente e horário (`HOURS`); `shopart.js` arte desenhada
+- `world.js` `horizon()` é a ÚNICA oclusão (malhas e peças): não criar outro sistema em paralelo
 - `people.js` pessoas · `builder.js` junta as formas · `sky.js`, `post.js`, `wet.js`, `pbr.js`, `noise.js`, `trim.js`, `signs.js`, `env.js`
 - `audio.js` sons e trilha, tudo sintetizado · `android/` casca do APK
 

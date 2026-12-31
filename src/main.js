@@ -30,7 +30,7 @@ class App {
     for (const k of ['reflect', 'shadows', 'blur', 'pbr', 'bloom', 'rays', 'grading', 'lod', 'impostor'])
       if (typeof this.settings[k] === 'boolean') this.settings[k] = this.settings[k] ? 2 : 0;
     localStorage.setItem(SAVE + 'boot', '1');
-    this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, 1, 0.2, 900);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.shadowMap.autoUpdate = false;
@@ -153,7 +153,7 @@ class App {
   resize() {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5) * (this.settings.res / 100) * (this.optimizer?.scale || 1));
     this.post.setSamples(this.settings.aa > 1 ? this.settings.aa : 0);
-    this.post.setSSAOQuality(this.settings.ssao || 'medium');
+    this.post.setSSAOQuality(this.settings.ssao || 'off');
     this.post.setSSAOIntensity(this.settings.ssaoIntensity ?? 1.0);
     this.post.setSSAORadius(this.settings.ssaoRadius ?? 3);
     this.renderer.setSize(innerWidth, innerHeight, false);
@@ -199,11 +199,14 @@ class App {
 
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
-    const cap = this.settings.fps;
-    if (cap) { // trava de FPS: mantém o ritmo mesmo quando a tela não é múltipla do limite
+    // ritmo da tela, para a trava não pular quadro por causa de um atraso de poucos ms
+    const gap = now - (this.tickAt || now - 16.7); this.tickAt = now;
+    if (gap > 4 && gap < 40) this.vsync = Math.min(gap, (this.vsync || gap) * 1.02);
+    const cap = +this.settings.fps;
+    if (cap) {
       const step = 1000 / cap;
-      if (now < (this.due || 0) - 2) return;
-      this.due = Math.max((this.due || now) + step, now);
+      if (now < (this.due || 0) - (this.vsync || 16.7) * 0.5) return;
+      this.due = now - (this.due || 0) > step ? now + step : this.due + step;
     }
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     this.last = now;
@@ -233,6 +236,7 @@ class App {
       this.camera.rotation.set(0.03, p.yaw + Math.sin(now / 14000) * 0.4, 0, 'YXZ');
     }
 
+    this.world.hour = this.hour;
     this.world.update(p.x, p.z);
     const rain = this.rainAmount();
     this.sky.update(dt, this.hour, rain, this.camera, this.world, (s.view + 0.4) * SIZE);
@@ -280,9 +284,9 @@ class App {
       if (this.booting > 90) { this.booting = false; localStorage.removeItem(SAVE + 'boot'); }
     }
     this.cpu = (this.cpu || 0) * 0.9 + (performance.now() - t0) * 0.1;
-    this.frames++; this.fpsTime += dt;
+    this.frames++; this.fpsTime = (now - (this.fpsFrom ||= now)) / 1000; // tempo real, sem o limite do dt
     if (this.fpsTime >= 0.5 && this.settings.showFps) $('fps').textContent = `${Math.round(this.frames / this.fpsTime)} fps · ${this.cpu.toFixed(1)} ms · ${this.renderer.info.render.calls} desenhos · ${Math.round(this.renderer.info.render.triangles / 1000)} mil tri`;
-    if (this.fpsTime >= 0.5) { this.frames = 0; this.fpsTime = 0; }
+    if (this.fpsTime >= 0.5) { this.frames = 0; this.fpsFrom = now; }
   }
 }
 

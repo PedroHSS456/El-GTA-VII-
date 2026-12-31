@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import * as K from './kit.js';
 import * as City from './city.js';
+import { isOpen } from './interiors.js';
+import { shopArt } from './shopart.js';
 import { makeTrain } from './tokyo.js';
 import { PROP_MATERIAL_PRESETS } from './props.js';
 import { wetInject, lampInject, waterMaterial } from './wet.js';
@@ -58,31 +60,6 @@ function glowDisc() {
   return new THREE.CanvasTexture(c);
 }
 
-// pontos de uma peça: topo e quatro lados; só some se prédios taparem todos
-const PROBES = [[0, 8, 0], [2.5, 0.3, 0], [-2.5, 0.3, 0], [0, 0.3, 2.5], [0, 0.3, -2.5]];
-function crosses(b, eye, x, y, z) {
-  let t0 = 0, t1 = 1;
-  for (let i = 0; i < 3; i++) {
-    const from = i === 0 ? eye.x : i === 1 ? eye.y : eye.z, d = (i === 0 ? x : i === 1 ? y : z) - from || 1e-6;
-    const a = (b[i] - from) / d, c = (b[i + 3] - from) / d;
-    t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
-    if (t0 > t1) return false;
-  }
-  return true;
-}
-function behind(walls, eye, it) {
-  for (const [dx, dy, dz] of PROBES) {
-    const x = it.x + dx, y = it.y + dy, z = it.z + dz;
-    let blocked = false;
-    for (const b of walls) {
-      if (it.x > b[0] - 1 && it.x < b[3] + 1 && it.z > b[2] - 1 && it.z < b[5] + 1) continue; // o próprio prédio
-      if (crosses(b, eye, x, y, z)) { blocked = true; break; }
-    }
-    if (!blocked) return false;
-  }
-  return true;
-}
-
 export class World {
   constructor(scene, seedText, opts) {
     this.scene = scene; this.seedText = seedText; this.seed = hashSeed(seedText); this.opts = { ...opts };
@@ -99,6 +76,10 @@ export class World {
     this.water = waterMaterial();
     this.atlas = signAtlas();
     this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
+    this.indoor = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xcfcac2 }); // sala com a luz assada
+    const paintings = shopArt();
+    this.art = new THREE.MeshBasicMaterial({ map: paintings, color: 0xd6d0c6, alphaTest: 0.5 }); this.artDim = new THREE.MeshBasicMaterial({ map: paintings, color: 0x3c3c48, alphaTest: 0.5 });
+    this.glass = new THREE.MeshBasicMaterial({ map: paintings, transparent: true, opacity: 0.13, depthWrite: false });
     this.paint = new THREE.MeshLambertMaterial({ map: this.atlas, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
     this.beams = new THREE.MeshBasicMaterial({ color: 0xffb060, map: glowDisc(), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.buildPools();
@@ -238,7 +219,7 @@ export class World {
       for (const [k, c] of this.chunks) this.drop(k, c);
       this.dropPools(); this.buildPools(); this.center = null;
     }
-    this.opts = { ...o }; this.dirty = true;
+    this.opts = { ...o }; this.dirty = true; this.seenFrom = null;
     this.applyMaterialPresets();
     for (const c of this.chunks.values()) for (const m of c.group.children) { m.frustumCulled = o.frustum; m.visible = true; }
   }
@@ -295,7 +276,24 @@ export class World {
     const wet = put(b.water, this.water);
     const natural = kind === 'fora';
     if (natural && this.terrainData) group.add(this.terrainMesh(cx, cz));
-    group.userData = { detail, lit, facades, small, paint };
+    const rooms = [];
+    for (const [key, l] of Object.entries(b.layers)) {
+      const [sched, part] = key.split('.');
+      for (let i = 0; i < l.solid.nor.length; i += 3) { // sombreado fixo, para a sala não ficar chapada
+        const k = l.solid.nor[i + 1] > 0.5 ? 1 : l.solid.nor[i + 1] < -0.5 ? 0.85 : Math.abs(l.solid.nor[i]) > 0.5 ? 0.72 : 0.9;
+        if (part !== 'shut') { l.solid.col[i] *= k; l.solid.col[i + 1] *= k; l.solid.col[i + 2] *= k; }
+      }
+      const drawn = part === 'art' || part === 'deco' || part === 'glass';
+      const solid = put(l.solid, this.lambert), sign = put(l.sign, part === 'glass' ? this.glass : drawn ? this.art : this.sign);
+      rooms.push({ sched, part, meshes: [solid, sign].filter(Boolean), solid, sign });
+    }
+    const center = [(cx + 0.5) * SIZE, (cz + 0.5) * SIZE];
+    group.userData = { detail, lit, facades, small, paint, rooms, center };
+    for (const m of group.children) { // caixa de cada malha, para o teste de oclusão
+      const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox), p = m.position;
+      m.userData.box = [bb.min.x + p.x, bb.min.y + p.y, bb.min.z + p.z, bb.max.x + p.x, bb.max.y + p.y, bb.max.z + p.z];
+      m.userData.on = true;
+    }
     for (const m of group.children) m.matrixAutoUpdate = false; // nada aqui se mexe
     return { group, colliders: b.colliders, occluders: b.occluders, items: b.items, kind, water: !!wet };
   }
@@ -473,12 +471,12 @@ export class World {
       if (this.chunks.has(k)) continue;
       const c = this.build(next[0], next[1]);
       this.chunks.set(k, c); this.scene.add(c.group); this.dirty = true;
-      for (const other of this.chunks.values()) for (const it of other.items) it.ex = undefined;
     } while (all);
   }
 
   // preenche as vagas com o que dá para ver: distância, ângulo de visão e nível de detalhe
   fill(camera) {
+    this.horizon(camera.position);
     camera.updateMatrixWorld();
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const e = this.m.elements, o = this.seen.elements;
@@ -488,22 +486,13 @@ export class World {
     this.dirty = false; this.seen.copy(this.m);
     this.frustum.setFromProjectionMatrix(this.m);
     const { lod, impostor, frustum, bake } = this.opts, k = [1, 1.5, 1, 0.65][lod], swap = [1e9, 90, 62, 40][impostor], px = camera.position.x, pz = camera.position.z;
-    const eye = camera.position, walls = [];
-    if (this.opts.occlusion) for (const c of this.chunks.values()) for (const b of c.occluders)
-      if (Math.hypot((b[0] + b[3]) / 2 - px, (b[2] + b[5]) / 2 - pz) < 70) walls.push(b);
     const count = {}, mat = new THREE.Matrix4(), color = new THREE.Color(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
     for (const chunk of this.chunks.values()) for (const it of chunk.items) {
       if (it.type === 'light' && !bake) continue;
       const d = Math.hypot(it.x - px, it.z - pz);
       if (lod && d > (REACH[it.type] ?? Infinity) * k) continue;
       if (frustum && d > 30) { this.sphere.center.set(it.x, it.y + 3, it.z); this.sphere.radius = 6; if (!this.frustum.intersectsSphere(this.sphere)) continue; }
-      if (walls.length && d > 25) {
-        // só refaz a conta quando o olho anda mais de 1,5 m
-        if (it.ex === undefined || Math.abs(eye.x - it.ex) + Math.abs(eye.y - it.ey) + Math.abs(eye.z - it.ez) > 1.5) {
-          it.ex = eye.x; it.ey = eye.y; it.ez = eye.z; it.hid = behind(walls, eye, it);
-        }
-        if (it.hid) continue;
-      }
+      if (this.opts.occlusion && d > 8 && this.hidden(it.x - 2.5, it.z - 2.5, it.x + 2.5, it.y + 9, it.z + 2.5)) continue;
       let name = it.type;
       const far = d > swap && name in IMPOSTOR;
       if (far) name += '~';
@@ -525,9 +514,11 @@ export class World {
 
   // nível de detalhe e occlusion culling
   cull(camera) {
+    this.horizon(camera.position);
     const x = camera.position.x, z = camera.position.z, { lod, occlusion, pbr } = this.opts, k = [1, 1.5, 1, 0.65][lod], reach = [0, 24, 44, 80][pbr];
     for (const c of this.chunks.values()) {
       const { detail, lit, small, paint } = c.group.userData;
+      for (const m of c.group.children) m.visible = true;
       let near = true, mid = true;
       if (lit.length) {
         const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
@@ -535,6 +526,15 @@ export class World {
         mid = d < Math.min(reach, lod ? 70 * k : 1e9);
       }
       if (detail) detail.visible = near;
+      const { rooms, center } = c.group.userData, far = Math.max(0, Math.hypot(center[0] - x, center[1] - z) - 34);
+      for (const room of rooms) {
+        const open = isOpen(room.sched, this.hour ?? 12), part = room.part;
+        const reach = part === 'staff' ? 26 : part === 'room' || part === 'art' ? 34 : part === 'glass' || part === 'deco' ? 45 : 70;
+        const show = far < reach * k && (part === 'staff' ? open : part === 'shut' || part === 'shutart' ? !open : true);
+        for (const m of room.meshes) m.visible = show;
+        if (part === 'room' && room.solid) room.solid.material = open ? this.indoor : this.lambert;
+        if (part === 'art' && room.sign) room.sign.material = open ? this.art : this.artDim;
+      }
       if (lit.length) { // luzes, letreiros e pintura somem ao longe
         const s = lit[0].geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius;
         for (const m of small) m.visible = !lod || d < 100 * k;
@@ -542,40 +542,72 @@ export class World {
       }
       const m = mid ? this.solid : this.lambert;
       for (const mesh of lit) mesh.material = m;
+      for (const mesh of c.group.children) { mesh.userData.on = mesh.visible; if (mesh.userData.hidden) mesh.visible = false; }
     }
-    if (occlusion && this.tick++ % 6 === 0) this.occlude(camera.position);
   }
 
   // um prédio esconde um conjunto se todas as retas até os 8 cantos passam por dentro dele
-  occlude(eye) {
-    const near = [];
-    for (const c of this.chunks.values()) for (const b of c.occluders)
-      if (Math.hypot((b[0] + b[3]) / 2 - eye.x, (b[2] + b[5]) / 2 - eye.z) < 70) near.push(b);
-    const hits = (b, x, y, z) => {
-      let t0 = 0, t1 = 1;
-      const from = [eye.x, eye.y, eye.z], to = [x, y, z];
-      for (let i = 0; i < 3; i++) {
-        const d = to[i] - from[i] || 1e-6, a = (b[i] - from[i]) / d, c = (b[i + 3] - from[i]) / d;
-        t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
-        if (t0 > t1) return false;
+  // Occlusion culling por horizonte: para cada grau em volta, até que altura os prédios tapam e a que distância.
+  // Várias fachadas somam (rua fechada), e só muda quando a câmera sai do lugar.
+  horizon(eye) {
+    const on = this.opts.occlusion, key = on ? `${Math.round(eye.x * 3)},${Math.round(eye.y * 3)},${Math.round(eye.z * 3)},${this.chunks.size}` : 'off';
+    if (key === this.seenFrom) return;
+    this.seenFrom = key; this.dirty = true;
+    const bins = this.bins || (this.bins = Array.from({ length: 360 }, () => []));
+    for (const list of bins) list.length = 0;
+    this.eye = { x: eye.x, y: eye.y, z: eye.z };
+    if (on) {
+      const STEP = Math.PI / 180;
+      for (const c of this.chunks.values()) for (const b of c.occluders) {
+        if (b[1] > 4.5 || b[4] - eye.y < 2) continue; // só o que sai do chão e passa da cabeça
+        if (eye.x > b[0] - 0.3 && eye.x < b[3] + 0.3 && eye.z > b[2] - 0.3 && eye.z < b[5] + 0.3) continue;
+        const mid = Math.atan2((b[2] + b[5]) / 2 - eye.z, (b[0] + b[3]) / 2 - eye.x);
+        if (Math.hypot((b[0] + b[3]) / 2 - eye.x, (b[2] + b[5]) / 2 - eye.z) > 90) continue;
+        let lo = 0, hi = 0;
+        for (let k = 0; k < 4; k++) {
+          let a = Math.atan2(b[k & 2 ? 5 : 2] - eye.z, b[k & 1 ? 3 : 0] - eye.x) - mid;
+          a = Math.atan2(Math.sin(a), Math.cos(a)); lo = Math.min(lo, a); hi = Math.max(hi, a);
+        }
+        const enter = (a) => { // distância até o raio encostar no prédio
+          const dx = Math.cos(a) || 1e-6, dz = Math.sin(a) || 1e-6, x0 = (b[0] - eye.x) / dx, x1 = (b[3] - eye.x) / dx, z0 = (b[2] - eye.z) / dz, z1 = (b[5] - eye.z) / dz;
+          const t0 = Math.max(Math.min(x0, x1), Math.min(z0, z1)), t1 = Math.min(Math.max(x0, x1), Math.max(z0, z1));
+          return t0 <= t1 && t0 > 0 ? t0 : Infinity;
+        };
+        for (let i = Math.ceil((mid + lo) / STEP); (i + 1) * STEP <= mid + hi; i++) { // só graus totalmente cobertos
+          const d = Math.max(enter(i * STEP + 1e-4), enter((i + 1) * STEP - 1e-4));
+          if (d < Infinity) bins[((i % 360) + 360) % 360].push(d, (b[4] - 0.3 - eye.y) / d);
+        }
       }
-      return true;
-    };
-    for (const c of this.chunks.values()) for (const mesh of c.group.userData.facades) {
-      const { min, max } = mesh.geometry.boundingBox;
-      let hidden = false;
-      for (const b of near) {
-        if (b[0] < max.x && b[3] > min.x && b[2] < max.z && b[5] > min.z) continue;
-        let all = true;
-        for (let k = 0; k < 8 && all; k++) all = hits(b, k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z);
-        if (all) { hidden = true; break; }
-      }
-      mesh.visible = !hidden;
+    }
+    for (const c of this.chunks.values()) for (const m of c.group.children) {
+      const b = m.userData.box, hidden = on && this.hidden(b[0], b[2], b[3], b[4], b[5]);
+      m.userData.hidden = hidden; m.visible = m.userData.on && !hidden;
     }
   }
 
-  // as sombras precisam de tudo visível
-  showAll() { for (const c of this.chunks.values()) for (const m of c.group.userData.facades) m.visible = true; this.tick = 0; }
+  // a caixa (retângulo no chão + altura do topo) está toda atrás de prédios?
+  hidden(x0, z0, x1, top, z1) {
+    const { x, y, z } = this.eye, near = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    if (near < 2) return false;
+    const far = Math.hypot(Math.max(x - x0, x1 - x), Math.max(z - z0, z1 - z)), slope = (top - y) / (top > y ? near : far);
+    const mid = Math.atan2((z0 + z1) / 2 - z, (x0 + x1) / 2 - x);
+    let lo = 0, hi = 0;
+    for (let k = 0; k < 4; k++) {
+      let a = Math.atan2((k & 2 ? z1 : z0) - z, (k & 1 ? x1 : x0) - x) - mid;
+      a = Math.atan2(Math.sin(a), Math.cos(a)); lo = Math.min(lo, a); hi = Math.max(hi, a);
+    }
+    const STEP = Math.PI / 180;
+    for (let i = Math.floor((mid + lo) / STEP), end = Math.floor((mid + hi) / STEP); i <= end; i++) {
+      const list = this.bins[((i % 360) + 360) % 360];
+      let covered = false;
+      for (let j = 0; j < list.length && !covered; j += 2) covered = list[j] < near && list[j + 1] >= slope;
+      if (!covered) return false;
+    }
+    return true;
+  }
+
+  // o mapa de sombras precisa de tudo: devolve o que a oclusão escondeu
+  showAll() { for (const c of this.chunks.values()) for (const m of c.group.children) if (m.userData.hidden) m.visible = m.userData.on; }
 
   get hasWater() { for (const c of this.chunks.values()) if (c.water) return true; return false; }
 
@@ -584,7 +616,8 @@ export class World {
     for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
       const c = this.chunks.get(`${i},${j}`);
       if (c) for (const box of c.colliders)
-        if (box[0] < x + 2 && box[3] > x - 2 && box[2] < z + 2 && box[5] > z - 2) out.push(box);
+        if (box[6] && (isOpen(box[6], this.hour ?? 12) || (x - (box[0] + box[3]) / 2) * box[7][0] + (z - (box[2] + box[5]) / 2) * box[7][1] < 0)) continue; // porta aberta, ou já estou dentro
+        else if (box[0] < x + 2 && box[3] > x - 2 && box[2] < z + 2 && box[5] > z - 2) out.push(box);
     }
     return out;
   }
@@ -600,7 +633,7 @@ export class World {
     this.dropPools(); this.dead = true; this.beams.map.dispose();
     this.facade.map.dispose(); this.facade.emissiveMap.dispose();
     this.facade.normalMap.dispose();
-    for (const k of ['lambert', 'plain', 'glow', 'sign', 'paint', 'beams', 'atlas', 'facade', 'water']) this[k].dispose();
+    for (const k of ['art', 'artDim', 'glass', 'indoor', 'lambert', 'plain', 'glow', 'sign', 'paint', 'beams', 'atlas', 'facade', 'water']) this[k].dispose();
     this.pbr?.dispose();
   }
 }
