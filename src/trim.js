@@ -44,8 +44,20 @@ export function trimMaterial() {
   }
   bg.putImageData(out, 0, 0);
   const normal = tex(bumps); normal.colorSpace = THREE.NoColorSpace;
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex(color), emissive: 0xffffff, emissiveMap: tex(light), normalMap: normal, normalScale: new THREE.Vector2(2.6, 2.6) });
-  m.onBeforeCompile = (s) => {
+  const opts = { vertexColors: true, map: tex(color), emissive: 0xffffff, emissiveMap: tex(light), normalMap: normal, normalScale: new THREE.Vector2(2.6, 2.6) };
+  // roughness map: vidro liso e brilhante, reboco fosco com variação
+  const rough = make(), rg = rough.getContext('2d'), img = rg.createImageData(1024, 1024);
+  for (let i = 0; i < src.length; i += 4) {
+    const glass = src[i + 2] > src[i] * 1.25 && src[i + 2] < 120, p = i / 4, x = p % 1024, y = (p / 1024) | 0;
+    const v = glass ? 34 : 190 + ((Math.sin(x * 0.11) + Math.sin(y * 0.07 + x * 0.013)) * 22) + ((x * 7 + y * 13) % 17);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  rg.putImageData(img, 0, 0);
+  const roughness = tex(rough); roughness.colorSpace = THREE.NoColorSpace;
+  const m = new THREE.MeshLambertMaterial(opts);
+  const std = new THREE.MeshStandardMaterial({ ...opts, roughnessMap: roughness, roughness: 1, metalness: 0 });
+  m.userData.std = std;
+  std.onBeforeCompile = m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { lamps: wet.lamps, skyTop: env.top, skyLow: env.low });
     s.vertexShader = 'varying vec3 tW, tN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntW = position; tN = normal;');
     s.fragmentShader = `uniform float lamps; uniform vec3 skyTop, skyLow; varying vec3 tW, tN;

@@ -72,7 +72,7 @@ export class World {
     this.plain.onBeforeCompile = noiseInject;
     this.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.glow.onBeforeCompile = lampInject;
-    this.facade = trimMaterial();
+    this.facade = this.facadeLambert = trimMaterial();
     this.water = waterMaterial();
     this.atlas = signAtlas();
     this.sign = new THREE.MeshBasicMaterial({ map: this.atlas });
@@ -205,6 +205,8 @@ export class World {
 
   setPbr(on) {
     this.wantPbr = on;
+    const facade = on ? this.facadeLambert.userData.std : this.facadeLambert; // com PBR a fachada usa o roughness map
+    if (facade !== this.facade) { for (const c of this.chunks.values()) for (const m of c.group.children) if (m.material === this.facade) m.material = facade; this.facade = facade; }
     this.applyMaterialPresets();
     if (on && !isReady()) return prepare(() => !this.dead && this.wantPbr && this.setPbr(true));
     const next = on ? (this.pbr ||= pbrMaterial()) : this.lambert;
@@ -632,7 +634,7 @@ export class World {
     for (const [k, c] of this.chunks) this.drop(k, c);
     this.dropPools(); this.dead = true; this.beams.map.dispose();
     this.facade.map.dispose(); this.facade.emissiveMap.dispose();
-    this.facade.normalMap.dispose();
+    this.facade.normalMap.dispose(); this.facadeLambert.userData.std.roughnessMap.dispose(); this.facadeLambert.userData.std.dispose(); this.facadeLambert.dispose();
     for (const k of ['art', 'artDim', 'glass', 'indoor', 'lambert', 'plain', 'glow', 'sign', 'paint', 'beams', 'atlas', 'facade', 'water']) this[k].dispose();
     this.pbr?.dispose();
   }

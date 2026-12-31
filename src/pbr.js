@@ -166,16 +166,16 @@ export function pbrMaterial() {
         if (L == 7) { float r = smoothstep(0.6, 0.78, mc.b + (mc.a - 0.5) * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.07, 0.025), r * 0.2); mRough += r * 0.1; }
         if (L == 5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.11, 0.035), smoothstep(0.66, 0.85, mf.b) * 0.18);
         if (L == 1) { float oil = smoothstep(0.7, 0.86, mf.a * 0.3 + mc.b * 0.7); diffuseColor.rgb *= 1.0 - oil * 0.1; mRough -= oil * 0.15; }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b + mRough, 0.3, 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sf.b + mRough, 0.22, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 bump = (sf.rg * 2.0 - 1.0) * 1.3;
+        vec2 bump = (sf.rg * 2.0 - 1.0) * (vLayer > 0.5 && vLayer < 1.5 ? 1.4 : 2.1);
         normal = normalize(normal + mat3(viewMatrix) * (tA * bump.x + bA * bump.y));
         vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px);
         float det = dot(px, r1);
-        normal = normalize(abs(det) * normal - 0.012 * sign(det) * (dFdx(mH) * r1 + dFdy(mH) * r2));`)
+        normal = normalize(abs(det) * normal - 0.018 * sign(det) * (dFdx(mH) * r1 + dFdy(mH) * r2));`)
       .replace('#include <opaque_fragment>', `
         // superfícies lisas (vidro, água, pintura) refletem as cores do céu
-        float gloss = max(0.0, 0.72 - sf.b);
+        float gloss = max(0.0, 0.84 - clamp(sf.b + mRough, 0.0, 1.0));
         if (gloss > 0.0) {
           vec3 rv = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
           float fres = 0.12 + 0.88 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);

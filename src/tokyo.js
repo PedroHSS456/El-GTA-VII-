@@ -26,6 +26,31 @@ function mirror(b) { // カーブミラー laranja
 }
 
 // pintura do asfalto, mobiliário de calçada; s: eixo local x ao longo da rua
+// o que se vê nas paredes de Tóquio: ar-condicionado com tubo torto, relógio de luz e gás, calhas, cartaz descolando
+export function wallDetail(b, r, w, d, h, front = true) {
+  const n = b.fine(), pipe = '#c8c6c0', dirty = '#9a9488';
+  for (const s of [-1, 1]) {
+    const x = s * (w / 2 + 0.19);
+    for (let y = r.range(0.5, 1), k = 0; y < h - 0.8 && k < 3; y += 2.7, k++) if (r.chance(0.75)) {
+      const z = r.range(-d / 3, d / 3);
+      n.box(x, y, z, 0.34, 0.52, 0.78, r.chance(0.3) ? '#d7d5cf' : '#efece4'); n.box(x + s * 0.175, y + 0.07, z - 0.08, 0.012, 0.38, 0.42, DARK);
+      for (let i = 0; i < 4; i++) n.box(x + s * 0.185, y + 0.1 + i * 0.09, z - 0.08, 0.008, 0.012, 0.42, pipe);
+      for (const q of [-0.3, 0.3]) n.box(x, y - 0.06, z + q, 0.36, 0.06, 0.05, '#6e6a64');
+      n.line(x, y + 0.3, z + 0.4, x, y - 0.35, z + 0.55, pipe, 0.028); n.line(x, y - 0.35, z + 0.55, x - s * 0.12, y - 0.4, z + 0.62, pipe, 0.028);
+      n.box(s * (w / 2 + 0.006), y - r.range(0.4, 0.8), z + 0.1, 0.008, 0.45, 0.09, dirty); // marca de água que escorre
+    }
+    const zp = s * (d / 2 - 0.18); n.cyl(s * (w / 2 + 0.07), 0, zp, 0.045, 0.045, h, pipe, 6); for (let y = 0.5; y < h; y += 1.3) n.box(s * (w / 2 + 0.05), y, zp, 0.09, 0.05, 0.13, '#6e6a64');
+    n.box(s * (w / 2 + 0.07), 1.15, zp - s * 0.55, 0.13, 0.36, 0.3, '#b9bcc2'); n.box(s * (w / 2 + 0.14), 1.27, zp - s * 0.55, 0.012, 0.13, 0.17, '#cfe4ea'); n.line(s * (w / 2 + 0.07), 1.5, zp - s * 0.55, s * (w / 2 + 0.07), 3, zp - s * 0.3, DARK, 0.012);
+    n.box(s * (w / 2 + 0.09), 0.25, zp - s * 1.05, 0.17, 0.42, 0.34, '#d7d5cf'); n.cyl(s * (w / 2 + 0.09), 0, zp - s * 1.05, 0.02, 0.02, 0.25, '#e5b25d', 5);
+  }
+  if (front && r.chance(0.5)) { // cartaz com o canto descolado
+    const x = r.pick([-1, 1]) * (w / 2 - 0.42), y = 2.82, z = d / 2 + 0.012;
+    n.box(x, y, z, 0.56, 0.74, 0.008, r.pick(['#efe4cc', '#f7c6cf', '#aee0f2', '#e5b25d'])); n.box(x, y + 0.5, z + 0.008, 0.42, 0.12, 0.004, '#a82a24');
+    for (let i = 0; i < 3; i++) n.box(x - 0.03, y + 0.12 + i * 0.11, z + 0.008, 0.36, 0.028, 0.004, DARK);
+    n.line(x + 0.28, y + 0.74, z + 0.01, x + 0.17, y + 0.6, z + 0.07, '#d9d0c0', 0.03);
+  }
+}
+
 export function streetDetail(s, g, r, kind, minor) {
   viaduct(s);
   const town = !['campo', 'bosque', 'santuario', 'parque', 'pantano', 'fora'].includes(kind);
@@ -38,6 +63,14 @@ export function streetDetail(s, g, r, kind, minor) {
   }
   for (const [x, z] of [[r.range(12, 22), -1.8], [r.range(26, 40), 1.6]]) { g.cyl(x, 0.02, z, 0.42, 0.42, 0.008, '#6e6a64', 14); g.cyl(x, 0.028, z, 0.3, 0.3, 0.006, '#4c4742', 14); }
   if (!town) return;
+  const n = s.fine(), flat = g;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i++) { const x = r.range(9, 39), z = side * 4.12; for (let k = 0; k < 6; k++) flat.box(x + k * 0.11, 0.021, z, 0.05, 0.006, 0.34, '#34353c'); } // bocas de lobo
+    for (let i = 0; i < 5; i++) flat.box(Math.round(r.range(9, 39) / 0.6) * 0.6, 0.141, side * (4.55 + r.int(0, 3) * 0.5), 0.58, 0.004, 0.48, r.pick(['#aaa59c', '#b9b3a8', '#8a8d91'])); // lajotas trocadas
+    for (let i = 0; i < 4; i++) { const x = r.range(8, 40); for (let k = 0; k < 5; k++) n.line(x + k * 0.04, 0.14, side * 6.3, x + k * 0.04 + r.range(-0.09, 0.09), 0.14 + r.range(0.07, 0.2), side * 6.3 + r.range(-0.07, 0.07), '#6f8f45', 0.012); } // mato na fresta
+  }
+  if (r.chance(0.35)) { const x = r.range(10, 38); for (let i = 0; i < 3; i++) { const q = i * 0.34; n.cyl(x + q, 0.14, -6.05, 0.2, 0.09, 0.34, i % 2 ? '#e8e4da' : '#cfd8dc', 8); n.box(x + q, 0.47, -6.05, 0.07, 0.07, 0.07, '#c8c6c0'); } for (let i = 0; i <= 5; i++) n.line(x - 0.2 + i * 0.22, 0.14, -5.78, x - 0.2 + i * 0.22, 0.55, -6.15, '#3f6fb4', 0.008); n.line(x - 0.2, 0.4, -5.95, x + 0.9, 0.4, -5.95, '#3f6fb4', 0.008); } // lixo sob a rede
+  if (r.chance(0.3)) { const c = s.at(r.range(10, 38), -4.3).fine(); c.box(0, 0.14, 0, 0.38, 0.04, 0.38, DARK); c.cyl(0, 0.18, 0, 0.14, 0.035, 0.55, '#f06a3a', 10); c.cyl(0, 0.38, 0, 0.1, 0.078, 0.1, '#f4f4f2', 10); }
   if (['nihon', 'suburbio', 'latino', 'mansoes'].includes(kind)) g.box(24, 0.021, -3.95, 34, 0.008, 0.62, '#3f8a55'); // faixa verde escolar
   for (const z of [-5.55, 5.55]) g.box(24, 0.142, z, 33, 0.006, 0.3, '#e5b25d'); // piso tátil
   if (['centro', 'shibuya', 'orla', 'porto', 'kabukicho'].includes(kind)) for (const z of [-4.25, 4.25]) for (const [a, b] of [[9, 21], [27, 39]]) {
@@ -83,6 +116,7 @@ export function makeTrain(solidMat, glowMat) {
 const TILE = ['#efece4', '#d7d5cf', '#c9b79c', '#8d7b6c', '#b7c4c2', '#e8dcc4', '#a86b50', '#5c6b73'];
 // zakkyo: um comércio por andar, placas empilhadas, telhado cheio de coisas
 export function zakkyo(b, r, w, d, floors) {
+  wallDetail(b, r, w, d, floors * 3, false);
   const color = r.pick(TILE), fh = 3, h = 3.3 + (floors - 1) * fh, z = d / 2;
   b.box(0, 3.2, 0, w, h - 3.2, d, color, { bottom: true }); b.collide(0, 3.2, 0, w, h - 3.2, d);
   room(b, r, { w, d, H: 3.2, color, kind: r.pick(['ramen', 'ramen', 'izakaya', 'bar', 'cafe', 'books', 'clothes', 'pharmacy', 'arcade', 'office']) });
@@ -125,6 +159,7 @@ export function koban(b) {
 }
 // mansion: apartamentos com sacada corrida, ar-condicionado e varal
 export function mansion(b, r, w, d, floors) {
+  wallDetail(b, r, w, d, floors * 2.9, false);
   const color = r.pick(['#efece4', '#d8b4a0', '#c9b79c', '#b7c4c2', '#a86b50', '#e6e1d8']), h = floors * 2.9, z = d / 2;
   b.box(0, 2.9, 0, w, h - 2.9, d, color, { bottom: true }); b.collide(0, 2.9, 0, w, h - 2.5, d);
   room(b, r, { w, d, H: 2.9, color, kind: 'lobby', dx: 0 });

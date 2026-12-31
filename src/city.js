@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as K from './kit.js';
 import { horizontal, vertical, JP } from './signs.js';
 import { room, bankHall } from './interiors.js';
-import { streetDetail, zakkyo, konbini, koban, mansion, parking, bicycle } from './tokyo.js';
+import { streetDetail, zakkyo, konbini, koban, mansion, parking, bicycle, wallDetail } from './tokyo.js';
 
 const MAP = `
 FFFFRRRFFFFFFFF
@@ -131,6 +131,7 @@ const lantern = (b, x, y, z) => { b.cyl(x, y, z, 0.12, 0.2, 0.14, DARK, 10); b.c
 
 // casa japonesa estreita: dois andares, telhado de telhas escuras, sacada com roupa e muro de blocos
 function jpHouse(b, r, w, d) {
+  wallDetail(b, r, w, d, 5.4);
   const color = r.pick(['#efece4', '#e6e1d8', '#d7d5cf', '#e8dcc4', '#b7c4c2', '#c9b79c']), tile = r.pick(['#3d4a5c', '#44484f', '#34404c']), wood = r.pick(['#6e4b37', '#4c3a30', '#8a6a4c']);
   b.box(0, 2.7, 0, w, 2.9, d, color, { bottom: true }); b.collide(0, 2.7, 0, w, 2.9, d);
   room(b, r, { w, d, H: 2.7, color, kind: r.chance(0.4) ? 'homeopen' : 'home', dx: -w / 4 });
@@ -161,6 +162,7 @@ export function galeria(a, r) {
   for (const [z, dir] of [[12, 0], [36, 2]]) for (let i = 0; i < 4; i++) {
     const s = a.at(11.6 + i * 8.3, z, dir), c = r.pick([TRIM, '#e8dcc4', '#c9b79c', '#b7c4c2', '#d8b4a0']), cloth = r.pick(['#3d6fb4', '#c4332b', '#2f3440', '#3f8f6b']);
     s.box(0, 2.75, 0, 7.9, 3.45, 8, c, { bottom: true }); s.collide(0, 2.75, 0, 7.9, 3.45, 8);
+    wallDetail(s, r, 7.9, 8, 6, false);
     room(s, r, { w: 7.9, d: 8, H: 2.75, color: c, dx: 0, kind: r.pick(['ramen', 'izakaya', 'cafe', 'books', 'clothes', 'pharmacy']) });
     s.box(0, 2.85, 4.55, 7.4, 0.16, 1.2, r.pick(['#44484f', '#3d4a5c', '#7a4b3a']), { bottom: true });
     s.plate(0, 3.1, 4.08, 5, 0.85, JP.shop(r.int(0, 7)));
