@@ -3,7 +3,7 @@
 Antes de começar: `git pull --rebase`, leia o `CLAUDE.md` e marque aqui o que vai fazer (quem e quando).
 
 ## Em andamento
-Nada.
+Claude do chat (01/01 10h50): física de corpo rígido em objetos de rua (`src/physics.js`) e carros high poly só de perto.
  Etapas 2 e 3 publicadas em 31/12; a Etapa 4 (história) espera o comando do Pedro.
 
 ## Próximas etapas (só quando o Pedro mandar)
