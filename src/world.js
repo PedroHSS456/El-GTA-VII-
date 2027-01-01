@@ -533,7 +533,7 @@ export class World {
       const d = Math.hypot(it.x - px, it.z - pz);
       if (lod && d > (REACH[it.type] ?? Infinity) * k) continue;
       if (frustum && d > 30) { this.sphere.center.set(it.x, it.y + 3, it.z); this.sphere.radius = 6; if (!this.frustum.intersectsSphere(this.sphere)) continue; }
-      if (this.opts.occlusion && d > 8 && this.hidden(it.x - 2.5, it.z - 2.5, it.x + 2.5, it.y + 9, it.z + 2.5)) continue;
+      if (this.opts.occlusion && (d > 8 || this.inRoom) && this.hidden(it.x - 2.5, it.z - 2.5, it.x + 2.5, it.y + 9, it.z + 2.5, true)) continue; // de dentro da sala, peça de rua atrás da parede some
       let name = it.type;
       const far = d > swap && name in IMPOSTOR;
       if (far) name += '~';
@@ -632,10 +632,10 @@ export class World {
   }
 
   // a caixa (retângulo no chão + altura do topo) está toda atrás de prédios?
-  hidden(x0, z0, x1, top, z1) {
+  hidden(x0, z0, x1, top, z1, item) {
     if (this.inRoom) { // só passa o que está à frente da fachada e no leque que ela deixa ver
       const [rx0, rz0, rx1, rz1] = this.inRoom; // móveis e gente da própria sala ficam atrás da fachada: nunca somem
-      if (x1 > rx0 && x0 < rx1 && z1 > rz0 && z0 < rz1) return false;
+      if (!item && x1 > rx0 && x0 < rx1 && z1 > rz0 && z0 < rz1) return false;
       const [, , , , ax, az, bx, bz, nx, nz] = this.inRoom, e = this.eye;
       const all = (f) => f(x0, z0) && f(x1, z0) && f(x0, z1) && f(x1, z1);
       if (all((px, pz) => (px - ax) * nx + (pz - az) * nz < -0.5)) return true;

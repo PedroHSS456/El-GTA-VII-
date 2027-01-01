@@ -16,6 +16,7 @@ FPS, som, controle físico e as 25 missões jogadas de verdade (o teste automát
 Armas de fogo. Salvar no meio da missão. Interior de galpões.
 
 ## Feito
+- 31/12 noite: folhas de 4 triângulos, palmeira mais leve; de dentro da loja, peças de rua atrás da parede e o reflexo não são desenhados.
 - 31/12: coisas da loja não somem mais de dentro dela (`hidden`, caso `inRoom`); bolas achatadas e plantas com menos triângulos.
 - (Claude, 31/12) Menos triângulos: box/cyl só com faces visíveis, fachada com pilar e peitoril unidos, sala com grade menor; de dentro da loja o que está atrás das paredes some (`world.inRoom`, dentro do `horizon`).
 - 31/12: nível "Automático" na otimização (`LADDER` em `optimizer.js`).

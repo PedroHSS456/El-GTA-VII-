@@ -267,7 +267,7 @@ class App {
     this.yaw0 = r.y; this.pitch0 = r.x;
     const clamp = (v) => Math.max(-0.035, Math.min(0.035, v));
     if (s.blur && this.playing && !this.ui.open && !staged) m.set(clamp((-dyaw / (vfov * this.camera.aspect)) * 0.7), clamp((-dpitch / vfov) * 0.7)); else m.set(0, 0);
-    if (s.reflect && (this.sky.wet > 0.02 || this.world.hasWater)) {
+    if (s.reflect && !this.world.inRoom && (this.sky.wet > 0.02 || this.world.hasWater)) {
       const hide = [this.sky.rainMesh, this.world.pools.light, this.world.pools.grass];
       for (const c of this.world.chunks.values()) {
         if (c.group.userData.detail) hide.push(c.group.userData.detail);

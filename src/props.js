@@ -30,11 +30,10 @@ function blades(b, pts, color) {
 function leaflet(out, p, dir, side, len, wid, droop) {
   const tip = p.clone().addScaledVector(dir, len).add(V(0, -droop, 0));
   const mid = p.clone().addScaledVector(dir, len * 0.45).add(V(0, -droop * 0.25, 0));
-  const a = p.clone().lerp(mid, 0.5), c = mid.clone().lerp(tip, 0.5); c.y += droop * 0.08;
   const edge = (v, w, s) => v.clone().addScaledVector(side, w * s).add(V(0, wid * 0.45, 0));
   for (const s of [1, -1]) {
-    const e1 = edge(a, wid * 0.85, s), e2 = edge(mid, wid, s), e3 = edge(c, wid * 0.6, s);
-    const tris = [p, e1, a, a, e1, e2, a, e2, mid, mid, e2, e3, mid, e3, c, c, e3, tip];
+    const e = edge(mid, wid, s);
+    const tris = [p, e, mid, mid, e, tip];
     for (let i = 0; i < tris.length; i += 3) for (const k of s > 0 ? [0, 1, 2] : [0, 2, 1]) { const v = tris[i + k]; out.push(v.x, v.y, v.z); }
   }
 }
@@ -60,9 +59,9 @@ export const DETAILED = {
   palm(b) {
     // tronco curvo, com as cicatrizes das folhas em anéis
     const bend = (y) => 0.035 * (y * (y - 1)) / 2;
-    for (let i = 0; i < 28; i++) {
-      const y = (i / 28) * 7, h = 7 / 28, r = 0.27 - y * 0.02 + (i === 0 ? 0.08 : 0);
-      const g = new THREE.CylinderGeometry(r * 0.9, r * 1.1, h * 1.04, 22, 1, true);
+    for (let i = 0; i < 14; i++) {
+      const y = (i / 14) * 7, h = 7 / 14, r = 0.27 - y * 0.02 + (i === 0 ? 0.08 : 0);
+      const g = new THREE.CylinderGeometry(r * 0.9, r * 1.1, h * 1.04, 10, 1, true);
       g.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, (bend(y + h) - bend(y)) / h, 0, 0, 0)).translate(bend(y + h / 2), y + h / 2, 0);
       b.shape(g, i % 2 ? TRUNK : BARK);
     }
@@ -72,11 +71,11 @@ export const DETAILED = {
     for (let f = 0; f < 13; f++) { // palmas: nervura arqueada e folíolos
       const ang = f * 2.39996, young = f < 4, len = young ? 2.3 : 3.3 - rnd(f) * 0.5, out = V(Math.cos(ang), 0, Math.sin(ang)), side = V(-out.z, 0, out.x);
       const curve = new THREE.QuadraticBezierCurve3(top, top.clone().addScaledVector(out, len * 0.45).add(V(0, young ? 1.7 : 0.9, 0)), top.clone().addScaledVector(out, len).add(V(0, young ? 0.5 : -0.9 - rnd(f + 2) * 0.5, 0)));
-      b.shape(new THREE.TubeGeometry(curve, 16, 0.03, 7), '#6b8f3a');
+      b.shape(new THREE.TubeGeometry(curve, 8, 0.03, 4), '#6b8f3a');
       const list = [];
-      for (let i = 1; i < 24; i++) {
-        const t = i / 24, p = curve.getPoint(t), tan = curve.getTangent(t), l = 0.85 * Math.sin(Math.PI * (t * 0.8 + 0.12));
-        for (const s of [-1, 1]) leaflet(list, p, side.clone().multiplyScalar(s).addScaledVector(tan, 0.75).normalize(), tan, l, 0.055, l * 0.45);
+      for (let i = 1; i < 18; i++) {
+        const t = i / 18, p = curve.getPoint(t), tan = curve.getTangent(t), l = 0.85 * Math.sin(Math.PI * (t * 0.8 + 0.12));
+        for (const s of [-1, 1]) leaflet(list, p, side.clone().multiplyScalar(s).addScaledVector(tan, 0.75).normalize(), tan, l, 0.075, l * 0.45);
       }
       blades(b, list, LEAF[young ? 2 : f % 2]);
     }
