@@ -287,6 +287,11 @@ export class Game {
       const c = this.spawnCar(type, ['#ff4d6d', '#f4f4f2', '#27b4c9', '#ffb52e', '#2f3440', '#8d5cf0', '#3fae6a'][(Math.random() * 7) | 0], x, z, h);
       c.max = rand(7, 11); this.traffic.push(c);
     }
+    // high poly só de perto; longe, o carro simples
+    for (const c of [...this.traffic, ...this.police, ...(this.car ? [this.car] : [])]) {
+      const pool = this.world.pools[c.type + (c === this.car || dist(c, { x: px, z: pz }) < 22 ? '^' : '')];
+      if (pool) c.m.children[0].geometry = pool.geometry;
+    }
     this.traffic = this.traffic.filter((c) => {
       const fx = Math.sin(c.h), fz = Math.cos(c.h);
       const ahead = (o) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz; return f > 0 && f < 9 && Math.abs(dx * fz - dz * fx) < 2; };

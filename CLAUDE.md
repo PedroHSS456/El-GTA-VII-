@@ -31,6 +31,7 @@ Leia este arquivo e o `TAREFAS.md` antes de mexer. Há **mais de um Claude** no 
 - `world.js` mapa em blocos de 48 m, pooling, LOD · `kit.js` carros e construções · `props.js` objetos detalhados
 - `interiors.js` térreos ocos: `room()` com fachada, sala, móveis, atendente e horário (`HOURS`); `shopart.js` arte desenhada
 - `world.js` `horizon()` é a ÚNICA oclusão (malhas e peças): não criar outro sistema em paralelo
+- `physics.js` corpo rígido dos objetos soltos da calçada (jogador e carros empurram)
 - `people.js` pessoas · `builder.js` junta as formas · `sky.js`, `post.js`, `wet.js`, `pbr.js`, `noise.js`, `trim.js`, `signs.js`, `env.js`
 - `audio.js` sons e trilha, tudo sintetizado · `android/` casca do APK
 

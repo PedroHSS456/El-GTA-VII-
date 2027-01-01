@@ -36,7 +36,7 @@ function face(b, pts, color, out, glow) {
 }
 
 function wheel(b, x, z, low) {
-  const side = Math.sign(x), N = low ? 9 : 32;
+  const side = Math.sign(x), N = low ? 9 : 48;
   const at = (a, r, dx) => [x + dx * side, 0.36 + Math.sin(a) * r, z + Math.cos(a) * r];
   const ring = (r0, x0, r1, x1, color, out) => { // anel entre dois raios/profundidades
     for (let i = 0; i < N; i++) { const a = (i / N) * 6.2832, n = ((i + 1) / N) * 6.2832, m = (a + n) / 2; face(b, [at(a, r0, x0), at(n, r0, x0), at(n, r1, x1), at(a, r1, x1)], color, out(m)); }
@@ -76,8 +76,8 @@ const WIDTH = [[-2.25, 0.8], [-2.0, 0.93], [-1.4, 0.98], [-0.6, 0.93], [0.6, 0.9
 function car(b, kind, low) {
   const { deck, cab } = SHAPES[kind], AXLE = 1.42, ARCH = 0.45;
   const zs = [-2.25, -2.1, 2.1, 2.2, 2.28];
-  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= (low ? 4 : 18); i++) zs.push(c - Math.cos((i / (low ? 4 : 18)) * Math.PI) * ARCH);
-  for (let z = -2; z <= 2; z += low ? 0.8 : 0.1) zs.push(z);
+  for (const c of [-AXLE, AXLE]) for (let i = 0; i <= (low ? 4 : 30); i++) zs.push(c - Math.cos((i / (low ? 4 : 30)) * Math.PI) * ARCH);
+  for (let z = -2; z <= 2; z += low ? 0.8 : 0.07) zs.push(z);
   zs.sort((x, y) => x - y);
   // seção transversal de cada fatia: fundo (abre o vão da roda), saia, cintura e ombro
   const section = (z) => {
@@ -106,7 +106,7 @@ function car(b, kind, low) {
   const [r0, r1, f1, f0] = cab, GLASS = '#45627a';
   face(b, [pt(r0, 1), pt(r1, 1), pt(r1, -1), pt(r0, -1)], GLASS, [0, 0.6, -1]);
   face(b, [pt(f1, 1), pt(f0, 1), pt(f0, -1), pt(f1, -1)], GLASS, [0, 0.6, 1]);
-  const N = low ? 2 : 10; // teto abaulado
+  const N = low ? 2 : 16; // teto abaulado
   const roof = (i, j) => { const u = i / N, v = (j / N) * 2 - 1, z = r1[0] + (f1[0] - r1[0]) * u, y = r1[1] + (f1[1] - r1[1]) * u; return [v * half(y), y + (1 - v * v) * 0.075 * (0.35 + 0.65 * Math.sin(Math.PI * u)), z]; };
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) face(b, [roof(i, j), roof(i + 1, j), roof(i + 1, j + 1), roof(i, j + 1)], WHITE, [0, 1, 0]);
   for (const s of [-1, 1]) {

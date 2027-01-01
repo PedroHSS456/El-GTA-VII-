@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Physics } from './physics.js';
 import { World, DISTRICT_NAMES, SIZE } from './world.js';
 import { Sky } from './sky.js';
 import { Player } from './player.js';
@@ -90,6 +91,7 @@ class App {
     Object.assign(this.player, { x: at.x, y: at.y || 0, z: at.z, vy: 0, yaw: pos?.yaw ?? 0.45, pitch: 0 });
     this.world.update(this.player.x, this.player.z, true);
     this.world.radius = this.settings.view;
+    this.physics?.dispose(); this.physics = new Physics(this.scene, this.world);
     this.hour = this.data.save?.hour ?? 17.7;
     this.district = null;
   }
@@ -225,6 +227,7 @@ class App {
     let staged = false;
     if (this.playing && !this.ui.open) {
       this.game.update(dt, input);
+      this.physics.update(dt, this.player.x, this.player.z, this.player.y, this.game.car, [...this.game.traffic, ...this.game.police]);
       input.consume();
       if ((this.saveTimer += dt) > 5) { this.saveTimer = 0; this.save(); }
     }
