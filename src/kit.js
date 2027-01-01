@@ -228,7 +228,7 @@ function shopFront(b, r, w, d, color) {
         for (let k = 0; k < stripes; k++) {
           const x0 = x - (step - 0.5) / 2 + k * sw, c = k % 2 ? TRIM : awning, q = [f.p(x0, 2.7, half + 0.75), f.p(x0 + sw, 2.7, half + 0.75), f.p(x0 + sw, 3.35, z + 0.15), f.p(x0, 3.35, z + 0.15)];
           f.solid.quad(q[0], q[1], q[2], q[3], c); f.solid.quad(q[3], q[2], q[1], q[0], c);
-          f.box(x0 + sw / 2, 2.5, half + 0.75, sw * 0.96, 0.2, 0.03, c);
+          f.box(x0 + sw / 2, 2.5, half + 0.75, sw * 0.96, 0.2, 0.015, c);
         }
       }
     }
@@ -280,7 +280,7 @@ export function tower(b, r, w, d, floors, style, color, cell) {
   // coroamento: cornija em degraus e platibanda
   slab(b, 0, y, 0, cw + 0.5, 0.3, cd + 0.5, TRIM); slab(b, 0, y + 0.3, 0, cw + 0.9, 0.18, cd + 0.9, TRIM);
   b.box(0, y + 0.48, 0, cw + 0.2, 0.12, cd + 0.2, STONE);
-  faces(b, cw + 0.4, cd + 0.4, (s, len, half) => { s.box(0, y + 0.48, half - 0.12, len, 0.9, 0.24, wall); s.box(0, y + 1.38, half - 0.12, len + 0.08, 0.12, 0.36, TRIM); const n = s.fine(); for (let x = -len / 2 + 0.4; x < len / 2; x += 0.8) n.box(x, y - 0.22, half - 0.05, 0.22, 0.22, 0.34, TRIM); });
+  faces(b, cw + 0.4, cd + 0.4, (s, len, half) => { s.box(0, y + 0.48, half - 0.12, len, 0.9, 0.24, wall); s.box(0, y + 1.38, half - 0.12, len + 0.08, 0.12, 0.36, TRIM); const n = s.fine(); for (let x = -len / 2 + 0.4; x < len / 2; x += 0.8) pane(n, x, y - 0.22, half + 0.12, 0.22, 0.22, TRIM); });
   y += 0.6;
   b.collide(0, 4, 0, cw, y - 3.2, cd);
   const n = b.fine();
